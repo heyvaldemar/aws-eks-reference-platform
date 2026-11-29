@@ -95,8 +95,34 @@ lb="$(kubectl -n envoy-gateway-system get svc -l gateway.envoyproxy.io/owning-ga
   -o jsonpath='{.items[0].status.loadBalancer.ingress[0].hostname}' 2>/dev/null)"
 issuer=""
 served() { issuer="$(openssl s_client -connect "$lb:443" -servername "$HOST" </dev/null 2>/dev/null | openssl x509 -noout -issuer 2>/dev/null)"; grep -qi "Let's Encrypt\|(STAGING)" <<<"$issuer"; }
+# Why the load balancer does not answer, printed when it does not: what
+# openssl says, the Service's and the proxies' endpoints, and the state and
+# reason of every target of the load balancer. On 25 November 2026 (run
+# 45589271862) this step said only "no certificate" after ten minutes, and the
+# evidence had nothing on the load balancer's side. Only states and reasons
+# are printed: a target is a pod address, and an ARN holds the account's id.
+tls_why() {
+  echo "  -- openssl s_client, first lines:"
+  timeout 20 openssl s_client -connect "$lb:443" -servername "$HOST" </dev/null 2>&1 | head -n 6 | sed 's/^/     /'
+  echo "  -- Service and endpoints of the proxy:"
+  kubectl -n envoy-gateway-system get svc,endpoints -l gateway.envoyproxy.io/owning-gateway-name=platform -o wide 2>&1 | sed 's/^/     /'
+  echo "  -- target health of the load balancer (state, reason, count):"
+  lb_arn="$(aws elbv2 describe-load-balancers --query "LoadBalancers[?DNSName=='$lb'].LoadBalancerArn | [0]" --output text 2>/dev/null)"
+  if [ -n "$lb_arn" ] && [ "$lb_arn" != None ]; then
+    for tg in $(aws elbv2 describe-target-groups --load-balancer-arn "$lb_arn" --query 'TargetGroups[].TargetGroupArn' --output text 2>/dev/null); do
+      # shellcheck disable=SC2016  # the backticks are JMESPath's literal
+      aws elbv2 describe-target-health --target-group-arn "$tg" \
+        --query 'TargetHealthDescriptions[].[TargetHealth.State, TargetHealth.Reason || `-`]' --output text 2>&1 \
+        | sort | uniq -c | sed 's/^/     /'
+    done
+  else
+    echo "     no load balancer with that DNS name"
+  fi
+}
 if [ -n "$lb" ] && until_true 600 served; then pass "the load balancer serves $HOST with $issuer"; else
-  fail "the load balancer (${lb:-none}) does not serve a Let's Encrypt certificate for $HOST: ${issuer:-no certificate}"; fi
+  fail "the load balancer (${lb:-none}) does not serve a Let's Encrypt certificate for $HOST: ${issuer:-no certificate}"
+  [ -n "$lb" ] && tls_why
+fi
 
 # --- 6 -----------------------------------------------------------------------
 step "6. Karpenter: NodePool and EC2NodeClass Ready"
