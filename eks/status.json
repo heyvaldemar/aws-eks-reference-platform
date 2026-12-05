@@ -1,0 +1,99 @@
+{
+  "repository": "heyvaldemar/aws-eks-reference-platform",
+  "workflow": "eks-validation.yml",
+  "written_at": "2026-12-05T16:27:21Z",
+  "window_days": 30,
+  "days_with_runs": 5,
+  "green_days": 3,
+  "streak_days": 1,
+  "runs": 6,
+  "runs_passed": 3,
+  "scheduled_runs": 4,
+  "scheduled_passed": 2,
+  "scheduled_streak": 1,
+  "latest": {
+    "conclusion": "success",
+    "event": "schedule",
+    "at": "2026-12-02T22:42:28Z",
+    "url": "https://github.com/heyvaldemar/aws-eks-reference-platform/actions/runs/46987655299",
+    "commit": "c1be77e",
+    "checks_passed": 14,
+    "checks_failed": 0,
+    "checks": [
+      {
+        "state": "PASS",
+        "name": "every Application Synced and Healthy",
+        "job": "eks"
+      },
+      {
+        "state": "PASS",
+        "name": "compliant-pod: admitted",
+        "job": "eks"
+      },
+      {
+        "state": "PASS",
+        "name": "no-memory-limit: refused by require-requests-limits",
+        "job": "eks"
+      },
+      {
+        "state": "PASS",
+        "name": "no-probes: refused by require-probes",
+        "job": "eks"
+      },
+      {
+        "state": "PASS",
+        "name": "privileged: refused by violates PodSecurity",
+        "job": "eks"
+      },
+      {
+        "state": "PASS",
+        "name": "tag-only-image: refused by require-image-digest",
+        "job": "eks"
+      },
+      {
+        "state": "PASS",
+        "name": "tenant-without-pss: refused by require-restricted-tenant",
+        "job": "eks"
+      },
+      {
+        "state": "PASS",
+        "name": "2 instances, every one IMDSv2-only with hop limit 1",
+        "job": "eks"
+      },
+      {
+        "state": "PASS",
+        "name": "demo.eks-validation.heyvaldemar.com is in the zone",
+        "job": "eks"
+      },
+      {
+        "state": "PASS",
+        "name": "the Gateway's certificate is Ready (DNS-01 answered in the zone)",
+        "job": "eks"
+      },
+      {
+        "state": "PASS",
+        "name": "the load balancer serves demo.eks-validation.heyvaldemar.com with issuer=C=US, O=Let's Encrypt, CN=(STAGING) Artificial Amaranth YE1",
+        "job": "eks"
+      },
+      {
+        "state": "PASS",
+        "name": "nodepools.karpenter.sh: default=True",
+        "job": "eks"
+      },
+      {
+        "state": "PASS",
+        "name": "ec2nodeclasses.karpenter.k8s.aws: default=True",
+        "job": "eks"
+      },
+      {
+        "state": "PASS",
+        "name": "backup eks-validation-1796253021 Completed, 9 objects in the run's Velero bucket",
+        "job": "eks"
+      }
+    ],
+    "measured": [
+      "run cost: about $0.17 (0.72 h, list prices)",
+      "run length: 0.72 h"
+    ]
+  }
+}
