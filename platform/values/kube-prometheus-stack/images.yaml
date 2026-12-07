@@ -27,8 +27,8 @@ prometheusOperator:
       image:
         registry: ghcr.io
         repository: jkroepke/kube-webhook-certgen
-        tag: 1.11.1
-        sha: 8009b04f9873f7279b5adee37fdd03b6a9aa7b6751d4f69fde2683010e41cd1f
+        tag: 1.11.2
+        sha: 37829ee2ea964422ab07eaac6b33d81245918173e69f0db9396724f48895672d
   # The operator passes this to Thanos sidecars it would create; none is
   # enabled, but the flag is rendered and an unpinned flag is an unpinned image.
   thanosImage:
@@ -54,8 +54,8 @@ grafana:
   image:
     registry: docker.io
     repository: grafana/grafana
-    tag: 13.3.1-distroless
-    sha: 54e297ac67e2b72572f926892f4e06074dc4f79f2a56ed9a9ca9a88a46f28733
+    tag: 13.3.2-distroless
+    sha: d9425e704fa9dff189966b827fbc9b63befc5b443999c7b82193f1b1a73c74f7
   sidecar:
     image:
       registry: quay.io
