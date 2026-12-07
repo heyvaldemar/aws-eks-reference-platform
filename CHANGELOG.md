@@ -10,6 +10,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
+- The OpenTelemetry Collector chart moves from 0.178.3 to 0.184.1, the collector (contrib) from 0.163.2 to 0.166.0 (image pinned by digest). The rendered collector config (OTLP receiver, spanmetrics connector, Prometheus and debug exporters) passes `otelcol-contrib validate` on the new image. render, images, render-drift, webhooks and platforms pass.
 - Karpenter moves from chart 1.15.1 to 1.15.3 (the chart pins its controller image by digest). The 1.15.3 notes say Karpenter now ignores EC2NodeClass selector terms with an empty value; the platform's EC2NodeClass has none (its subnet and security group terms carry the cluster tag, `al2023@latest` the AMI). render, images, render-drift, webhooks and platforms pass.
 - external-dns moves from chart 1.23.0 to 1.24.0, v0.23.0 to v0.24.0 (image pinned by digest). The platform uses only the `gateway-httproute` source with no hostname annotations or FQDN template, so the v0.24.0 notes that matter (TCPRoute v1, RouteGroup, listener-hostname fallback with `--policy=sync`) do not reach it. render, images, render-drift, webhooks and platforms pass.
 - Argo CD moves from chart 10.18.2 to 10.20.4, Argo CD v3.6.2 to v3.6.4 (image pinned by digest; Redis unchanged). Render-drift, webhooks, platforms, argocd and argocd-health checks pass on the new chart.
