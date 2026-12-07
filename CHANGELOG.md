@@ -10,6 +10,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
+- `kubectl` v1.37.2 to v1.37.3 and `pluto` v5.24.5 to v5.24.6 in `tools.lock`, each hash compared with its publisher's checksum file (kubectl's `.sha256` per binary on dl.k8s.io, pluto's `checksums.txt`; the pluto linux archive was also downloaded and hashed).
 - kube-prometheus-stack moves from chart 93.4.1 to 94.4.2 (Prometheus Operator stays at v0.95.2). Grafana moves from 13.3.1 to 13.3.2 and kube-webhook-certgen from 1.11.1 to 1.11.2, both by digest. 94.x stops mounting a service account token into Alertmanager, Thanos Ruler and the standalone admission webhook Pods; the platform adds no containers to them, so Alertmanager restarts once. render, images, render-drift, webhooks, platforms, argocd and promtool pass.
 - The OpenTelemetry Collector chart moves from 0.178.3 to 0.184.1, the collector (contrib) from 0.163.2 to 0.166.0 (image pinned by digest). The rendered collector config (OTLP receiver, spanmetrics connector, Prometheus and debug exporters) passes `otelcol-contrib validate` on the new image. render, images, render-drift, webhooks and platforms pass.
 - Karpenter moves from chart 1.15.1 to 1.15.3 (the chart pins its controller image by digest). The 1.15.3 notes say Karpenter now ignores EC2NodeClass selector terms with an empty value; the platform's EC2NodeClass has none (its subnet and security group terms carry the cluster tag, `al2023@latest` the AMI). render, images, render-drift, webhooks and platforms pass.
