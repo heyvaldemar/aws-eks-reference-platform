@@ -48,8 +48,8 @@ alertmanager:
     image:
       registry: quay.io
       repository: prometheus/alertmanager
-      tag: v0.35.0
-      sha: 5f6e66c01bd610aef6dd671642a52eee775fd3a89bd8788ebada33efaf373d10
+      tag: v0.35.1
+      sha: 03d4e362b9948eee910802ddac55f9175b320862a2de1fdef5206c3213875a09
 grafana:
   image:
     registry: docker.io
