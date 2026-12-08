@@ -34,7 +34,7 @@ spec:
       sources:
         - repoURL: https://open-telemetry.github.io/opentelemetry-helm-charts
           chart: opentelemetry-collector
-          targetRevision: 0.184.1
+          targetRevision: 0.184.3
           helm:
             releaseName: opentelemetry-collector
             ignoreMissingValueFiles: true
