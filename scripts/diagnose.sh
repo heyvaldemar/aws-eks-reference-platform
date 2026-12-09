@@ -148,6 +148,47 @@ for p in json.load(sys.stdin)["items"]:
   kubectl -n "$ns" logs "$pod" -c "$container" --previous --tail=40 2>&1
 done
 
+section "AWS Load Balancer Controller: does its webhook certificate chain to the caBundle"
+# The Service webhook (and the TargetGroupBinding one the Gateway's load
+# balancer needs) fails with "certificate signed by unknown authority" when the
+# CA in a webhook's caBundle is not the CA that signed the certificate the
+# controller serves: the chart makes both with genCA on each render (see the
+# ignoreDifferences in platform/appsets/aws-load-balancer-controller.yaml).
+# Only public certificate facts are printed: fingerprints, subjects, issuers,
+# creation times and verify results. Never a key, and never raw Secret data.
+lbc_dir=$(mktemp -d)
+kubectl -n kube-system get secret aws-load-balancer-tls -o jsonpath='{.metadata.creationTimestamp}' 2>&1 | sed 's/^/  secret created: /'; echo
+for kind in mutatingwebhookconfiguration validatingwebhookconfiguration; do
+  kubectl get "$kind" aws-load-balancer-webhook -o jsonpath='{.metadata.creationTimestamp}' 2>&1 | sed "s/^/  $kind created: /"; echo
+done
+kubectl -n kube-system get secret aws-load-balancer-tls -o jsonpath='{.data.ca\.crt}' 2>/dev/null | base64 -d > "$lbc_dir/secret-ca.pem" 2>/dev/null
+kubectl -n kube-system get secret aws-load-balancer-tls -o jsonpath='{.data.tls\.crt}' 2>/dev/null | base64 -d > "$lbc_dir/secret-tls.pem" 2>/dev/null
+openssl x509 -in "$lbc_dir/secret-ca.pem" -noout -fingerprint -sha256 -subject 2>&1 | sed 's/^/  secret ca.crt: /'
+openssl x509 -in "$lbc_dir/secret-tls.pem" -noout -fingerprint -sha256 -issuer -dates 2>&1 | sed 's/^/  secret tls.crt: /'
+openssl verify -CAfile "$lbc_dir/secret-ca.pem" "$lbc_dir/secret-tls.pem" 2>&1 | sed 's/^/  secret ca.crt verifies secret tls.crt: /'
+i=0
+for kind in mutatingwebhookconfiguration validatingwebhookconfiguration; do
+  while read -r name bundle; do
+    [ -n "$name" ] || continue
+    i=$((i + 1))
+    printf '%s' "$bundle" | base64 -d > "$lbc_dir/bundle-$i.pem" 2>/dev/null
+    fp=$(openssl x509 -in "$lbc_dir/bundle-$i.pem" -noout -fingerprint -sha256 2>&1 | head -1)
+    ok=$(openssl verify -CAfile "$lbc_dir/bundle-$i.pem" "$lbc_dir/secret-tls.pem" 2>&1 | head -1 | sed 's/^[^:]*: //')
+    echo "  $kind $name caBundle: $fp; verifies the Secret's tls.crt: $ok"
+  done < <(kubectl get "$kind" aws-load-balancer-webhook -o jsonpath='{range .webhooks[*]}{.name}{" "}{.clientConfig.caBundle}{"\n"}{end}' 2>/dev/null)
+done
+# What the controller pod serves right now, which can differ from the Secret
+# if the pod started before the Secret last changed.
+kubectl -n kube-system port-forward deploy/aws-load-balancer-controller 19443:9443 >/dev/null 2>&1 &
+lbc_pf=$!
+sleep 3
+echo | openssl s_client -connect 127.0.0.1:19443 2>/dev/null | openssl x509 -noout -fingerprint -sha256 -issuer 2>&1 | sed 's/^/  served by the pod: /'
+echo | openssl s_client -connect 127.0.0.1:19443 -CAfile "$lbc_dir/secret-ca.pem" 2>&1 | grep -E 'Verify return code|verify error' | head -2 | sed 's/^/  served by the pod, against the Secret ca.crt: /'
+kill "$lbc_pf" 2>/dev/null
+rm -rf "$lbc_dir"
+kubectl -n kube-system get pods -l app.kubernetes.io/name=aws-load-balancer-controller -o wide 2>&1 | sed 's/^/  /'
+kubectl -n kube-system logs deploy/aws-load-balancer-controller --tail=400 2>&1 | grep -iE 'error|webhook|certificate|forbidden|denied' | tail -25 | sed 's/^/  controller log: /'
+
 section "Velero"
 kubectl -n velero get backupstoragelocations 2>/dev/null
 kubectl -n velero get backups.velero.io,restores.velero.io \
