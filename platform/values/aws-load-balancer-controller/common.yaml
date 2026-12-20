@@ -18,3 +18,14 @@ nodeSelector:
 # (manifests/overlays/eks), so the webhook is off; scripts/check-webhooks.py
 # fails if a rendered webhook fails closed on a whole kind again.
 enableServiceMutatorWebhook: false
+# The webhook's CA and serving certificate come from cert-manager, not from the
+# chart's genCA. Under Argo CD helm's lookup sees no cluster, so genCA made a new
+# CA on every render, and a second render (any manifest cache miss, or a retried
+# sync) put a CA on the webhooks that the pods' certificate did not chain to:
+# the scheduled EKS runs of 9 and 16 December 2026 (48304804308, 49795351458)
+# ended with the TargetGroupBinding webhook rejecting the Gateway's Service. cert-manager makes one
+# CA and one certificate in the cluster and its cainjector copies the CA onto the
+# webhooks, so a render holds no secret and two renders are the same. The chart's
+# own namespaced Issuers need cert-manager, which the platform installs; the sync
+# retries until its CRDs and webhook are up.
+enableCertManager: true
