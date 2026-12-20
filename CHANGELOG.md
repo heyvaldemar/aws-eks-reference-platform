@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.3.5] - 2026-12-20
+
 ### Added
 
 - The `status` branch counts the scheduled runs apart, in `status.json` and `eks/status.json`: `scheduled_runs` and `scheduled_passed` in the 30-day window, and `scheduled_streak`, the scheduled runs that passed in a row back from the latest one. A run started by hand neither counts there nor breaks the row; a scheduled run that failed, was cancelled, timed out or was skipped by its gate breaks it. A cadence word rests on that row: heyvaldemar.com says "weekly" of the EKS run when it is two or more. On 15 November 2026 the EKS counts are 4 scheduled runs, 3 passed and 0 in a row, the scheduled run of 11 November being red. `latest` also names the event that started the run. `scripts/status.py selftest`, run by Verification and before every status write, shows the counts the runs they exist for.
@@ -218,7 +220,10 @@ The EKS path, applied to a real AWS account for the first time. Run [38695231460
 - Runbooks for upgrade, rollback, restore and incident, and a hands-on guide whose three exercises run as written every week.
 - Thirteen decision records, each ending with how the choice would be explained to a customer; a threat model with the check behind every control; a Well-Architected review with the evidence and the gaps.
 
-[Unreleased]: https://github.com/heyvaldemar/aws-eks-reference-platform/compare/v1.3.2...HEAD
+[Unreleased]: https://github.com/heyvaldemar/aws-eks-reference-platform/compare/v1.3.5...HEAD
+[1.3.5]: https://github.com/heyvaldemar/aws-eks-reference-platform/compare/v1.3.4...v1.3.5
+[1.3.4]: https://github.com/heyvaldemar/aws-eks-reference-platform/compare/v1.3.3...v1.3.4
+[1.3.3]: https://github.com/heyvaldemar/aws-eks-reference-platform/compare/v1.3.2...v1.3.3
 [1.3.2]: https://github.com/heyvaldemar/aws-eks-reference-platform/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/heyvaldemar/aws-eks-reference-platform/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/heyvaldemar/aws-eks-reference-platform/compare/v1.2.0...v1.3.0
