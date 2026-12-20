@@ -152,8 +152,9 @@ section "AWS Load Balancer Controller: does its webhook certificate chain to the
 # The Service webhook (and the TargetGroupBinding one the Gateway's load
 # balancer needs) fails with "certificate signed by unknown authority" when the
 # CA in a webhook's caBundle is not the CA that signed the certificate the
-# controller serves: the chart makes both with genCA on each render (see the
-# ignoreDifferences in platform/appsets/aws-load-balancer-controller.yaml).
+# controller serves. The chart made both with genCA on each render (EKS runs
+# 9 and 16 December 2026); since v1.3.5 cert-manager makes them, and this
+# section shows whether the two still agree.
 # Only public certificate facts are printed: fingerprints, subjects, issuers,
 # creation times and verify results. Never a key, and never raw Secret data.
 lbc_dir=$(mktemp -d)
