@@ -152,8 +152,8 @@ section "AWS Load Balancer Controller: does its webhook certificate chain to the
 # The Service webhook (and the TargetGroupBinding one the Gateway's load
 # balancer needs) fails with "certificate signed by unknown authority" when the
 # CA in a webhook's caBundle is not the CA that signed the certificate the
-# controller serves. The chart made both with genCA on each render (EKS runs
-# 9 and 16 December 2026); since v1.3.5 cert-manager makes them, and this
+# controller serves. The chart made both with genCA on each render (this
+# section first ran in the EKS run of 16 December 2026, which showed two CAs); since v1.3.5 cert-manager makes them, and this
 # section shows whether the two still agree.
 # Only public certificate facts are printed: fingerprints, subjects, issuers,
 # creation times and verify results. Never a key, and never raw Secret data.
@@ -173,9 +173,10 @@ for kind in mutatingwebhookconfiguration validatingwebhookconfiguration; do
     [ -n "$name" ] || continue
     i=$((i + 1))
     printf '%s' "$bundle" | base64 -d > "$lbc_dir/bundle-$i.pem" 2>/dev/null
-    fp=$(openssl x509 -in "$lbc_dir/bundle-$i.pem" -noout -fingerprint -sha256 2>&1 | head -1)
-    ok=$(openssl verify -CAfile "$lbc_dir/bundle-$i.pem" "$lbc_dir/secret-tls.pem" 2>&1 | head -1 | sed 's/^[^:]*: //')
-    echo "  $kind $name caBundle: $fp; verifies the Secret's tls.crt: $ok"
+    fp=$(openssl x509 -in "$lbc_dir/bundle-$i.pem" -noout -fingerprint -sha256 -subject -startdate 2>&1 | tr '\n' ' ')
+    ok=$(openssl verify -CAfile "$lbc_dir/bundle-$i.pem" "$lbc_dir/secret-tls.pem" 2>&1 | tr '\n' ' ' | sed "s#$lbc_dir/##g")
+    echo "  $kind $name caBundle: $fp"
+    echo "    openssl verify of the Secret's tls.crt against this caBundle: $ok"
   done < <(kubectl get "$kind" aws-load-balancer-webhook -o jsonpath='{range .webhooks[*]}{.name}{" "}{.clientConfig.caBundle}{"\n"}{end}' 2>/dev/null)
 done
 # What the controller pod serves right now, which can differ from the Secret

@@ -23,7 +23,7 @@ enableServiceMutatorWebhook: false
 # CA on every render, and a second render (any manifest cache miss, or a retried
 # sync) put a CA on the webhooks that the pods' certificate did not chain to:
 # the scheduled EKS runs of 9 and 16 December 2026 (48304804308, 49795351458)
-# ended with every webhook rejecting the Gateway's Service. cert-manager makes one
+# ended with the TargetGroupBinding webhook rejecting the Gateway's Service. cert-manager makes one
 # CA and one certificate in the cluster and its cainjector copies the CA onto the
 # webhooks, so a render holds no secret and two renders are the same. The chart's
 # own namespaced Issuers need cert-manager, which the platform installs; the sync
