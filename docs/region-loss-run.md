@@ -1,6 +1,6 @@
 # The first region-loss run: price and steps
 
-The plan behind [ADR 14](decisions/0014-second-region-pilot-light.md), written on 2026-12-23. Nothing here has run. Every price is an estimate from AWS list prices read that day; every duration is taken from a named run or marked as an allowance.
+The plan behind [ADR 14](decisions/0014-second-region-pilot-light.md), written on 2026-12-23. Nothing here has run. Step 1, the checker, exists: `scripts/region-loss-check.py`. Every price is an estimate from AWS list prices read that day; every duration is taken from a named run or marked as an allowance.
 
 ## The price of the first run
 
