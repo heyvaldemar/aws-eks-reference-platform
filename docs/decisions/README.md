@@ -17,4 +17,4 @@ Each record states the context, the decision, what it costs, what was considered
 | 11 | [Cost defaults: one NAT gateway, Graviton, standard support only](0011-cost-defaults.md) | accepted |
 | 12 | [Tenants: one directory each, one project each](0012-tenants-one-directory-each.md) | accepted |
 | 13 | [Service level objectives that are proven to page](0013-slos-proven-to-page.md) | accepted |
-| 14 | [Losing the region: a pilot light in a second one](0014-second-region-pilot-light.md) | proposed; not built |
+| 14 | [Losing the region: a pilot light in a second one](0014-second-region-pilot-light.md) | accepted; not built |

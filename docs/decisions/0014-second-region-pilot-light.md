@@ -1,13 +1,13 @@
 # 14. Losing the region: a pilot light in a second one
 
-- Status: proposed; nothing here is built or run
+- Status: accepted 2026-12-23, with up to $10 for the first run; nothing here is built or run yet
 - Date: 2026-12-23
 
 ## Context
 
 The README says it plainly: one cluster, one region, no failover between regions. `docs/well-architected.md` adds that backups stay in the cluster's region. If that region goes, so does the platform, its data and every copy of the data.
 
-This record proposes how to close that gap, and what would count as proof. The proof is a measured run: the first region is gone, the platform and its data come up in a second one, and the run reports how long it took and what was lost. Until that run exists, nothing in this repository claims it. What the run costs and the steps to it are in [the run plan](../region-loss-run.md).
+This record decides how to close that gap, and what counts as proof. The proof is a measured run: the first region is gone, the platform and its data come up in a second one, and the run reports how long it took and what was lost. Until that run exists, nothing in this repository claims it. What the run costs and the steps to it are in [the run plan](../region-loss-run.md).
 
 **What data the platform has today.** Almost none, and no database:
 
@@ -164,4 +164,4 @@ No new account, role, key or OIDC subject. The two roles in `terraform/bootstrap
 
 ## How to explain this to a customer
 
-If an entire AWS region fails, today this platform and its data are gone until the region returns. The proposal keeps a copy of the data and a small, mostly switched-off version of the platform in a second region, for about $77 a month. When the first region is lost, we switch the second one on, restore the latest complete copy, check that the data is really there, and only then send users to it. The aim is to be back within an hour and to lose at most half an hour of data. Those are targets, not results: they become results when we have cut off the first region on purpose and measured both. If you need to be back faster, the same design can be left running for about $250 a month.
+If an entire AWS region fails, today this platform and its data are gone until the region returns. The plan keeps a copy of the data and a small, mostly switched-off version of the platform in a second region, for about $77 a month. When the first region is lost, we switch the second one on, restore the latest complete copy, check that the data is really there, and only then send users to it. The aim is to be back within an hour and to lose at most half an hour of data. Those are targets, not results: they become results when we have cut off the first region on purpose and measured both. If you need to be back faster, the same design can be left running for about $250 a month.

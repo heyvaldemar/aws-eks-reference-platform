@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
-- ADR 14, proposed and not built: how the platform would come back in a second region after losing the first, how the recovery time and the lost data would be measured, and which planted faults the check must catch. `docs/region-loss-run.md` prices the first run and lists the steps to it. No Terraform, workflow or chart changes, and no claim about a second region: the README's limitation stands.
+- ADR 14, accepted and not built: how the platform would come back in a second region after losing the first, how the recovery time and the lost data would be measured, and which planted faults the check must catch. `docs/region-loss-run.md` prices the first run and lists the steps to it. No Terraform, workflow or chart changes, and no claim about a second region: the README's limitation stands.
 
 ## [1.3.5] - 2026-12-20
 

@@ -87,7 +87,7 @@ What a mocked provider or kind can prove is proven there first. AWS is asked onl
 3. A restore has passed on EKS in region one.
 4. Both regions offer the pinned add-on builds and t4g.large, and have room for 4 vCPUs, one VPC and one Elastic IP.
 5. The month's bill so far plus $15 is under $30: the worst case, and one teardown that has to be repeated.
-6. The maintainer has approved ADR 14 and this price.
+6. The maintainer has approved ADR 14 and this price: done on 2026-12-23, up to $10.
 
 If the date and one of these disagree, the date moves.
 
