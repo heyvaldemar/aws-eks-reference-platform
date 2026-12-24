@@ -58,6 +58,12 @@ jobs:
       - name: The wait's report on pending resources, shown the cases it exists for
         run: python3 scripts/pending-resources.py selftest
 
+      # The arithmetic of a region-loss run (ADR 14), before any run exists:
+      # a recording worked out by hand gives the recovery time and the lost
+      # data it must, and each planted one is refused for its own reason.
+      - name: The region-loss checker, shown each recording it must refuse
+        run: python3 scripts/region-loss-check.py selftest
+
   kubectl-tenant:
     name: kubectl-tenant, and that it makes the tenant made by hand
     runs-on: ubuntu-latest
