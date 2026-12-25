@@ -52,6 +52,8 @@ SAMPLE = {
     "VELERO_BUCKET": "reference-platform-velero-123456789012",
     "KARPENTER_NODE_ROLE": "reference-platform-karpenter-node",
     "KARPENTER_INTERRUPTION_QUEUE": "reference-platform-karpenter",
+    # The second region's cluster file only (ADR 14).
+    "KARPENTER_INSTANCE_PROFILE": "reference-platform-b-karpenter-node",
 }
 
 

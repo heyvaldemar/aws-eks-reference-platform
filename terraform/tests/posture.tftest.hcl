@@ -340,3 +340,107 @@ run "metrics_server_on_a_build_without_the_openapi_regression" {
     error_message = "metrics-server must stay on v0.9.0-eksbuild.13, the build with the kube-openapi fix, not the default"
   }
 }
+
+# The copies for a second region (ADR 14) exist only when var.second_region is
+# set; the second region itself is terraform/region-two and its own tests.
+run "no_second_region_unless_asked" {
+  command = plan
+
+  assert {
+    condition     = length(aws_iam_role.replication) == 0 && length(aws_iam_role_policy.replication) == 0 && length(aws_s3_bucket_replication_configuration.velero) == 0
+    error_message = "without second_region nothing replicates"
+  }
+  assert {
+    condition     = length(aws_secretsmanager_secret.demo_message.replica) == 0
+    error_message = "without second_region the secret has no replica"
+  }
+}
+
+run "copies_for_a_second_region" {
+  command = plan
+
+  variables {
+    iam_permissions_boundary = "arn:aws:iam::123456789012:policy/platform-validation-boundary"
+    second_region = {
+      region            = "us-west-2"
+      velero_bucket_arn = "arn:aws:s3:::reference-platform-b-velero-123456789012"
+      data_kms_key_arn  = "arn:aws:kms:us-west-2:123456789012:key/11111111-1111-1111-1111-111111111111"
+    }
+  }
+
+  assert {
+    condition     = aws_s3_bucket_replication_configuration.velero[0].rule[0].status == "Enabled" && aws_s3_bucket_replication_configuration.velero[0].rule[0].destination[0].bucket == "arn:aws:s3:::reference-platform-b-velero-123456789012"
+    error_message = "the backup bucket replicates to the second region's bucket"
+  }
+  assert {
+    condition     = aws_s3_bucket_replication_configuration.velero[0].rule[0].source_selection_criteria[0].sse_kms_encrypted_objects[0].status == "Enabled"
+    error_message = "the rule selects objects encrypted with KMS; S3 skips them otherwise, and every backup object is one"
+  }
+  assert {
+    condition     = aws_s3_bucket_replication_configuration.velero[0].rule[0].destination[0].encryption_configuration[0].replica_kms_key_id == "arn:aws:kms:us-west-2:123456789012:key/11111111-1111-1111-1111-111111111111"
+    error_message = "replicas are encrypted with the second region's key"
+  }
+  assert {
+    condition     = aws_s3_bucket_replication_configuration.velero[0].rule[0].destination[0].replication_time[0].status == "Enabled" && aws_s3_bucket_replication_configuration.velero[0].rule[0].destination[0].metrics[0].status == "Enabled"
+    error_message = "Replication Time Control and its metrics are on"
+  }
+  assert {
+    condition     = one(aws_secretsmanager_secret.demo_message.replica).region == "us-west-2" && one(aws_secretsmanager_secret.demo_message.replica).kms_key_id == "arn:aws:kms:us-west-2:123456789012:key/11111111-1111-1111-1111-111111111111"
+    error_message = "the secret has a replica in the second region under its key"
+  }
+  assert {
+    condition     = aws_iam_role.replication[0].permissions_boundary == "arn:aws:iam::123456789012:policy/platform-validation-boundary"
+    error_message = "the replication role carries the permissions boundary like every other role"
+  }
+  assert {
+    condition     = !strcontains(aws_iam_role_policy.replication[0].policy, "\"*\"") && !strcontains(aws_iam_role_policy.replication[0].policy, "s3:GetObject\"")
+    error_message = "the replication role names its buckets and keys, and reads no replica"
+  }
+  assert {
+    condition     = toset(flatten([for s in jsondecode(aws_iam_role_policy.replication[0].policy).Statement : s.Action if s.Resource == "arn:aws:kms:us-west-2:123456789012:key/11111111-1111-1111-1111-111111111111"])) == toset(["kms:Decrypt", "kms:Encrypt", "kms:GenerateDataKey"])
+    error_message = "on the second region's key the role encrypts replicas and decrypts the bucket key, which S3 asks for when the buckets use one"
+  }
+}
+
+run "refuses_a_third_region_for_the_copy" {
+  command = plan
+
+  variables {
+    second_region = {
+      region            = "eu-west-1"
+      velero_bucket_arn = "arn:aws:s3:::elsewhere"
+      data_kms_key_arn  = "arn:aws:kms:eu-west-1:123456789012:key/11111111-1111-1111-1111-111111111111"
+    }
+  }
+
+  expect_failures = [var.second_region]
+}
+
+run "refuses_a_second_region_from_another_first_one" {
+  command = plan
+
+  variables {
+    region = "eu-central-1"
+    second_region = {
+      region            = "us-west-2"
+      velero_bucket_arn = "arn:aws:s3:::reference-platform-b-velero-123456789012"
+      data_kms_key_arn  = "arn:aws:kms:us-west-2:123456789012:key/11111111-1111-1111-1111-111111111111"
+    }
+  }
+
+  expect_failures = [var.second_region]
+}
+
+run "refuses_a_copy_key_outside_the_second_region" {
+  command = plan
+
+  variables {
+    second_region = {
+      region            = "us-west-2"
+      velero_bucket_arn = "arn:aws:s3:::reference-platform-b-velero-123456789012"
+      data_kms_key_arn  = "arn:aws:kms:us-east-1:123456789012:key/11111111-1111-1111-1111-111111111111"
+    }
+  }
+
+  expect_failures = [var.second_region]
+}

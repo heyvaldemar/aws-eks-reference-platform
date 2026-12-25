@@ -34,8 +34,8 @@ Every line below is a check that fails the build when the claim stops being true
 | The demo's SLO pages when it should | burn-rate rules unit-tested with promtool (a burn pages, a normal error rate does not), then the frontend is made to fail in the cluster and the page must fire | every change, daily |
 | A deleted namespace comes back with its data | Velero backup, `kubectl delete namespace`, restore, then a marker written before the backup is read back | daily |
 | An upgrade from the previous release keeps data | previous release installed, marker written, cluster moved to the new commit, marker read | every change, from the first release after v1.0.0 |
-| The EKS Terraform keeps its security posture | `terraform test` on a mocked plan; 27 planted violations, each must fail it | every change |
-| Manifests are valid for Kubernetes 1.37 and use no removed API | kubeconform against the CRDs the platform installs, pluto; 32 planted violations across all static checks | every change |
+| The EKS Terraform keeps its security posture | `terraform test` on a mocked plan; 37 planted violations, each must fail it | every change |
+| Manifests are valid for Kubernetes 1.37 and use no removed API | kubeconform against the CRDs the platform installs, pluto; 35 planted violations across all static checks | every change |
 | Every pinned image runs on the nodes it would land on | each digest's manifest, read from its registry (for `public.ecr.aws`, from a committed copy that hashes to the digest, while the registry says by `HEAD` that it still holds it), must list linux/amd64 for kind and, for EKS, the architecture of the system nodes' AMI and every one the Karpenter NodePools allow; planted: the operator image of the 11 November run, a NodePool allowing s390x, a pin with no copy, and a repository without its digest | every change |
 | A value a chart makes on each render reaches the cluster once | each environment rendered a second time; every field that differs must be in its Application's `ignoreDifferences`, with `RespectIgnoreDifferences=true`. Today none differs: the load balancer controller's webhook CA and certificate come from cert-manager, not from the chart's `genCA`; planted: the controller back on `genCA` | every change |
 | One webhook's outage cannot stop a whole kind | no rendered webhook that fails closed may match every Service, Pod, Secret, ConfigMap, Namespace, ServiceAccount or workload in the cluster unless objects opt in by label; planted: the load balancer controller's Service webhook turned back on | every change |
@@ -148,6 +148,8 @@ make eks-down CONFIRM_SPEND=yes
 ```
 
 `eks-down` deletes what the cluster created in AWS (the load balancer, the volumes) before `terraform destroy` removes the network under them.
+
+[`terraform/region-two/`](terraform/region-two/) holds the second region of [ADR 14](docs/decisions/0014-second-region-pilot-light.md), planned against a mocked provider and never applied. An account that turns its replication on (`second_region`) has to pass it on every later apply, `make eks-up` included (`TF_VAR_second_region`): without it the replication, its role and the secret's replica are removed.
 
 ### What it would cost
 

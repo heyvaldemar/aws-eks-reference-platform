@@ -2,7 +2,7 @@
 
 What this platform defends against, the control for each threat, and the check that proves the control holds. A control without a check is listed as a residual risk, not as a control.
 
-"Daily" means the kind e2e run (`tests/e2e/run.sh`); "every change" means the static checks and their planted violations (`scripts/validate.sh`, `tests/static/plants.tsv`) or the Terraform tests (`terraform/tests/`). The EKS rows are proven against a mocked plan on every change; the weekly run on AWS (`tests/eks/run.sh`, ADR 10) adds a real account for what it checks: admission, IMDSv2, the certificate issued by DNS-01 and served by the load balancer, Karpenter and Velero. A row with only the mocked plan behind it says so.
+"Daily" means the kind e2e run (`tests/e2e/run.sh`); "every change" means the static checks and their planted violations (`scripts/validate.sh`, `tests/static/plants.tsv`) or the Terraform tests (`terraform/tests/`, `terraform/region-two/tests/`, `terraform/bootstrap-aws/tests/`). The EKS rows are proven against a mocked plan on every change; the weekly run on AWS (`tests/eks/run.sh`, ADR 10) adds a real account for what it checks: admission, IMDSv2, the certificate issued by DNS-01 and served by the load balancer, Karpenter and Velero. A row with only the mocked plan behind it says so.
 
 ## What is protected, and from whom
 
@@ -80,6 +80,9 @@ The actors the controls are designed against: a tenant team that makes a mistake
 | A controller's cloud role is usable from other pods | Pod Identity bound to one namespace and service account; External Secrets may read only under `demo/`; cert-manager may only write ACME challenge records | `terraform test` | every change |
 | Shell access to nodes | no SSH; SSM | `terraform test` | every change |
 | Nobody can tell who changed what | the control plane audit log is on; flow logs record accepted and rejected traffic; log groups have a retention | `terraform test` | every change |
+| A second region (ADR 14, not applied to any account) holds a copy of the backups with weaker protection than the first | the destination bucket is never public, versioned, encrypted with that region's KMS key, TLS only; nothing exists there unless asked | `terraform test` and `tests/inventory.py`, each with planted violations (`terraform/region-two/`) | every change, mocked plan |
+| The replication role reads or writes beyond the two buckets | it names one source and one destination, uses each key only through S3, and reads no replica | `terraform test` with planted violations | every change, mocked plan |
+| The delete-only role's rights to remove a run reach something else | each added right names what a run is named; it can read the demo secret's value, which Terraform needs to destroy it | `terraform test` with planted violations (`terraform/bootstrap-aws/`) | every change, mocked plan |
 
 ## Residual risks
 
@@ -89,6 +92,7 @@ What the platform does not cover today, said plainly so nobody assumes it does.
 - **Image digests pin bytes, not provenance.** Nothing on this platform verifies a signature or an SBOM at admission. [kubernetes-supply-chain-admission](https://github.com/heyvaldemar/kubernetes-supply-chain-admission) does, with the same Kyverno: one signer, provenance, an SBOM and a recent scan, and a native registry allowlist under it for when Kyverno is down.
 - **Webhooks made at run time are not read before a cluster.** `check-webhooks.py` reads rendered manifests; Kyverno writes its own webhooks when it starts, and they fail closed by design, with admission itself kept by the API server's native policies (ADR 5).
 - **No runtime detection.** Nothing watches system calls or process trees inside a running container (Falco, Tetragon). A compromised workload that stays inside its namespace and its network policy is not detected.
+- **A second region's copy does not protect against deletion.** (ADR 14, not applied to any account.) A deletion in region one is replicated as a delete marker, and after 30 days the version is gone from both buckets. Object Lock, or a copy that does not take delete markers, would change that.
 - **No encryption between pods.** Traffic inside the cluster is plain; TLS ends at the Gateway. A service mesh or the VPC CNI's encryption would change that.
 - **kind has no audit log and no KMS.** The daily proof runs on kind; the controls that only exist in AWS are proven against a mocked plan, not a live account.
 - **The demo's SLO trusts status codes.** podinfo reports handler errors with HTTP 200 and the code in the body, so those errors count as good requests (ADR 13).

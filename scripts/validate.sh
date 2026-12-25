@@ -30,6 +30,10 @@
 #   promtool      every PrometheusRule is valid PromQL, and the SLO alerts
 #                 pass their unit tests (tests/slo): a burn pages, a normal
 #                 error rate does not
+#   second-region the second region's EKS cluster gets the same platform, and
+#                 its EC2NodeClass names Terraform's instance profile, not a
+#                 role; region one's still names the role
+#                 (check-second-region.py, renders both)
 #
 # With no arguments every check runs, render first. A named check reuses
 # out/ if it is there. Exit status is the number of checks that failed.
@@ -123,6 +127,8 @@ check_argocd_health() { python3 scripts/check-argocd-health.py "${ENVS[@]/#/out/
 
 check_policy_tests() { python3 scripts/check-policy-tests.py; }
 
+check_second_region() { python3 scripts/check-second-region.py; }
+
 check_kyverno() { kyverno test policies/tests; }
 
 check_promtool() {
@@ -157,7 +163,7 @@ PY
   promtool test rules tests/slo/*.test.yaml
 }
 
-all=(render images platforms render-drift webhooks kubeconform kube-linter pluto argocd argocd-health policy-tests kyverno promtool)
+all=(render images platforms render-drift webhooks kubeconform kube-linter pluto argocd argocd-health policy-tests kyverno promtool second-region)
 selected=("$@")
 [ ${#selected[@]} -eq 0 ] && selected=("${all[@]}")
 if [ ! -d out/kind ] && [[ " ${selected[*]} " != *" render "* ]]; then

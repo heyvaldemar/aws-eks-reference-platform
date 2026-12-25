@@ -27,6 +27,11 @@ output "velero_bucket" {
   value = aws_s3_bucket.velero.bucket
 }
 
+output "replication_role_arn" {
+  description = "The role S3 replicates with, null without a second region. The second bucket's policy denies it when region one is cut (ADR 14)."
+  value       = one(aws_iam_role.replication[*].arn)
+}
+
 output "karpenter_node_role" {
   value = aws_iam_role.karpenter_node.name
 }
