@@ -142,6 +142,24 @@ jobs:
       - name: bootstrap-aws, its test shown each violation it exists for
         run: python3 tests/plant_violations.py bootstrap-aws
 
+      # The second region of ADR 14, a root of its own that reads the policy
+      # files and addons.tf beside it, so terraform/ is mounted whole.
+      - name: region-two, init, validate, tflint and test
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          docker run --rm -v "$PWD:/mnt" -w /mnt/region-two "$TERRAFORM_IMAGE" init -backend=false -input=false -lockfile=readonly
+          docker run --rm -v "$PWD:/mnt" -w /mnt/region-two "$TERRAFORM_IMAGE" validate
+          docker run --rm -e GITHUB_TOKEN -v "$PWD:/data" -w /data/region-two --entrypoint sh "$TFLINT_IMAGE" \
+            -c 'tflint --init --config ../.tflint.hcl && tflint --config ../.tflint.hcl --format compact'
+          docker run --rm -v "$PWD:/mnt" -w /mnt/region-two "$TERRAFORM_IMAGE" test
+
+      - name: region-two, exactly the designed set of resources, off and on
+        run: python3 tests/inventory.py region-two
+
+      - name: region-two, its tests shown each violation they exist for
+        run: python3 tests/plant_violations.py region-two
+
   manifests:
     name: Rendered manifests, and that each check can fail
     runs-on: ubuntu-latest

@@ -2,7 +2,7 @@
 
 What this platform defends against, the control for each threat, and the check that proves the control holds. A control without a check is listed as a residual risk, not as a control.
 
-"Daily" means the kind e2e run (`tests/e2e/run.sh`); "every change" means the static checks and their planted violations (`scripts/validate.sh`, `tests/static/plants.tsv`) or the Terraform tests (`terraform/tests/`). The EKS rows are proven against a mocked plan on every change; the weekly run on AWS (`tests/eks/run.sh`, ADR 10) adds a real account for what it checks: admission, IMDSv2, the certificate issued by DNS-01 and served by the load balancer, Karpenter and Velero. A row with only the mocked plan behind it says so.
+"Daily" means the kind e2e run (`tests/e2e/run.sh`); "every change" means the static checks and their planted violations (`scripts/validate.sh`, `tests/static/plants.tsv`) or the Terraform tests (`terraform/tests/`, `terraform/region-two/tests/`, `terraform/bootstrap-aws/tests/`). The EKS rows are proven against a mocked plan on every change; the weekly run on AWS (`tests/eks/run.sh`, ADR 10) adds a real account for what it checks: admission, IMDSv2, the certificate issued by DNS-01 and served by the load balancer, Karpenter and Velero. A row with only the mocked plan behind it says so.
 
 ## What is protected, and from whom
 
@@ -80,6 +80,9 @@ The actors the controls are designed against: a tenant team that makes a mistake
 | A controller's cloud role is usable from other pods | Pod Identity bound to one namespace and service account; External Secrets may read only under `demo/`; cert-manager may only write ACME challenge records | `terraform test` | every change |
 | Shell access to nodes | no SSH; SSM | `terraform test` | every change |
 | Nobody can tell who changed what | the control plane audit log is on; flow logs record accepted and rejected traffic; log groups have a retention | `terraform test` | every change |
+| A second region (ADR 14, not applied to any account) holds a copy of the backups with weaker protection than the first | the destination bucket is never public, versioned, encrypted with that region's KMS key, TLS only; nothing exists there unless asked | `terraform test` and `tests/inventory.py`, each with planted violations (`terraform/region-two/`) | every change, mocked plan |
+| The replication role reads or writes beyond the two buckets | it names one source and one destination, uses each key only through S3, and reads no replica | `terraform test` with planted violations | every change, mocked plan |
+| The delete-only role's rights to remove a run reach something else | each added right names what a run is named; it can read the demo secret's value, which Terraform needs to destroy it | `terraform test` with planted violations (`terraform/bootstrap-aws/`) | every change, mocked plan |
 
 ## Residual risks
 

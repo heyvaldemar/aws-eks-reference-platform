@@ -11,5 +11,5 @@
   "image_values": "yaml",
   "render": {"script": "scripts/render.py", "envs": ["kind", "eks"]},
   "kubernetes": {"target": "scripts/validate.sh", "kind_node": "kind/cluster.yaml", "terraform": "terraform/variables.tf"},
-  "terraform_locks": ["terraform/.terraform.lock.hcl"]
+  "terraform_locks": ["terraform/.terraform.lock.hcl", "terraform/region-two/.terraform.lock.hcl"]
 }

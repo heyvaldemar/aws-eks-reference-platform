@@ -9,6 +9,9 @@ locals {
   oidc_host = "token.actions.githubusercontent.com"
   state_key = "${local.account}-aws-eks-reference-platform-tfstate"
 
+  # The workflow roles work in these and nowhere else.
+  regions = var.second_region == null ? [var.region] : [var.region, var.second_region]
+
   # The bootstrap's own resources. No role a workflow assumes may change them:
   # a run that could detach the kill-switch or rewrite a trust policy would
   # make every guard here advisory.
@@ -118,8 +121,9 @@ locals {
       Action = [
         "s3:DeleteBucket", "s3:PutBucketPolicy", "s3:DeleteBucketPolicy", "s3:PutBucketVersioning",
         "s3:PutLifecycleConfiguration", "s3:PutBucketPublicAccessBlock", "s3:PutEncryptionConfiguration",
+        "s3:PutBucketOwnershipControls", "s3:PutReplicationConfiguration",
       ]
-      Resource = aws_s3_bucket.state.arn
+      Resource = concat([aws_s3_bucket.state.arn], aws_s3_bucket.state_second[*].arn)
     },
     {
       Sid      = "ValidationZoneStays"
@@ -135,7 +139,7 @@ locals {
         "health:*", "support:*", "organizations:*", "account:*", "tag:GetResources",
       ]
       Resource  = "*"
-      Condition = { StringNotEquals = { "aws:RequestedRegion" = var.region } }
+      Condition = { StringNotEquals = { "aws:RequestedRegion" = local.regions } }
     },
   ]
 
@@ -227,11 +231,67 @@ locals {
         Resource  = "*"
         Condition = { "ForAllValues:StringEquals" = { "route53:ChangeResourceRecordSetsActions" = ["DELETE"] } }
       },
+      # The next five are what `terraform destroy` calls on a run and the
+      # statements above and ReadOnlyAccess do not allow. They come from
+      # reading the provider (v6.75.0), not from a sweep seen to fail. Several
+      # are named Put or Set because AWS has no separate permission to remove
+      # that setting, so each is held to what a run is named.
       {
-        Sid      = "ReadAndRewriteTheRunState"
+        Sid    = "RemoveTheBackupBucketsSettings"
+        Effect = "Allow"
+        Action = [
+          "s3:DeleteBucketPolicy", "s3:PutBucketOwnershipControls", "s3:PutBucketPublicAccessBlock",
+          "s3:PutBucketVersioning", "s3:PutEncryptionConfiguration", "s3:PutLifecycleConfiguration",
+          "s3:PutReplicationConfiguration",
+        ]
+        Resource = "arn:${local.partition}:s3:::${var.cluster_name_prefix}*-velero-${local.account}"
+      },
+      {
+        Sid      = "RemoveTheQueuePolicy"
         Effect   = "Allow"
-        Action   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:ListBucket"]
-        Resource = [aws_s3_bucket.state.arn, "${aws_s3_bucket.state.arn}/*"]
+        Action   = "sqs:SetQueueAttributes"
+        Resource = "arn:${local.partition}:sqs:*:${local.account}:${var.cluster_name_prefix}*"
+      },
+      {
+        Sid      = "RemoveTheClusterAdmins"
+        Effect   = "Allow"
+        Action   = "eks:DisassociateAccessPolicy"
+        Resource = "arn:${local.partition}:eks:*:${local.account}:access-entry/${var.cluster_name_prefix}*/*"
+      },
+      {
+        # The demo secret, in either region. Terraform reads a secret version's
+        # value to refresh it and moves its stages to destroy it, and a
+        # replicated secret is deleted only after its replica is removed.
+        Sid    = "RemoveTheDemoSecret"
+        Effect = "Allow"
+        Action = [
+          "secretsmanager:GetSecretValue", "secretsmanager:RemoveRegionsFromReplication",
+          "secretsmanager:UpdateSecretVersionStage",
+        ]
+        Resource = "arn:${local.partition}:secretsmanager:*:${local.account}:secret:demo/*"
+      },
+      {
+        # That value is encrypted with the run's own key.
+        Sid      = "ReadTheDemoSecretThroughSecretsManager"
+        Effect   = "Allow"
+        Action   = "kms:Decrypt"
+        Resource = "arn:${local.partition}:kms:*:${local.account}:key/*"
+        Condition = {
+          StringLike = {
+            "kms:ViaService"                  = "secretsmanager.*.amazonaws.com"
+            "kms:EncryptionContext:SecretARN" = "arn:${local.partition}:secretsmanager:*:${local.account}:secret:demo/*"
+          }
+        }
+      },
+      {
+        Sid    = "ReadAndRewriteTheRunState"
+        Effect = "Allow"
+        Action = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:ListBucket"]
+        Resource = concat(
+          [aws_s3_bucket.state.arn, "${aws_s3_bucket.state.arn}/*"],
+          aws_s3_bucket.state_second[*].arn,
+          [for b in aws_s3_bucket.state_second : "${b.arn}/*"],
+        )
       },
     ]
   })
@@ -326,6 +386,92 @@ locals {
 resource "aws_s3_bucket_policy" "state" {
   bucket = aws_s3_bucket.state.id
   policy = local.state_policy
+}
+
+# --- State in the second region --------------------------------------------------------
+# A recovery cannot read a bucket in the region it lost (ADR 14), so the second
+# region's state lives there, with the protections of the first.
+
+resource "aws_s3_bucket" "state_second" {
+  count  = var.second_region == null ? 0 : 1
+  region = var.second_region
+  bucket = "${local.state_key}-${var.second_region}"
+
+  # An apply that forgot -var second_region would otherwise remove the bucket
+  # and narrow the guardrails.
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "aws_s3_bucket_versioning" "state_second" {
+  count  = var.second_region == null ? 0 : 1
+  region = var.second_region
+  bucket = aws_s3_bucket.state_second[0].id
+  versioning_configuration {
+    status = "Enabled"
+  }
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "state_second" {
+  count  = var.second_region == null ? 0 : 1
+  region = var.second_region
+  bucket = aws_s3_bucket.state_second[0].id
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
+}
+
+resource "aws_s3_bucket_public_access_block" "state_second" {
+  count                   = var.second_region == null ? 0 : 1
+  region                  = var.second_region
+  bucket                  = aws_s3_bucket.state_second[0].id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+resource "aws_s3_bucket_ownership_controls" "state_second" {
+  count  = var.second_region == null ? 0 : 1
+  region = var.second_region
+  bucket = aws_s3_bucket.state_second[0].id
+  rule {
+    object_ownership = "BucketOwnerEnforced"
+  }
+}
+
+resource "aws_s3_bucket_lifecycle_configuration" "state_second" {
+  count  = var.second_region == null ? 0 : 1
+  region = var.second_region
+  bucket = aws_s3_bucket.state_second[0].id
+  rule {
+    id     = "old-versions"
+    status = "Enabled"
+    filter {}
+    noncurrent_version_expiration {
+      noncurrent_days = 30
+    }
+  }
+}
+
+resource "aws_s3_bucket_policy" "state_second" {
+  count  = var.second_region == null ? 0 : 1
+  region = var.second_region
+  bucket = aws_s3_bucket.state_second[0].id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid       = "TlsOnly"
+      Effect    = "Deny"
+      Principal = "*"
+      Action    = "s3:*"
+      Resource  = [aws_s3_bucket.state_second[0].arn, "${aws_s3_bucket.state_second[0].arn}/*"]
+      Condition = { Bool = { "aws:SecureTransport" = "false" } }
+    }]
+  })
 }
 
 # --- The validation zone -------------------------------------------------------------

@@ -46,6 +46,32 @@ variable "zone_id" {
   default     = ""
 }
 
+variable "second_region" {
+  description = <<-EOT
+    Copies of the platform's data in a second region (ADR 14). Null (the
+    default): nothing. Set it to the second_region output of
+    terraform/region-two, applied first: replication of the Velero bucket and
+    a replica of the demo tenant's secret. With it set, region one is
+    us-east-1 and the second region is us-west-2.
+  EOT
+  type = object({
+    region            = string
+    velero_bucket_arn = string
+    data_kms_key_arn  = string
+  })
+  default = null
+
+  validation {
+    condition     = var.second_region == null || (var.region == "us-east-1" && try(var.second_region.region, "") == "us-west-2")
+    error_message = "With a second region, region one is us-east-1 and the second is us-west-2; nothing else is allowed (ADR 14)."
+  }
+
+  validation {
+    condition     = var.second_region == null || try(split(":", var.second_region.data_kms_key_arn)[3] == var.second_region.region, false)
+    error_message = "data_kms_key_arn must be a KMS key in the second region."
+  }
+}
+
 variable "iam_permissions_boundary" {
   description = <<-EOT
     A permissions boundary every IAM role this configuration creates carries.

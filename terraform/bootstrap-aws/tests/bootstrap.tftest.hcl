@@ -32,6 +32,11 @@ override_resource {
   values          = { arn = "arn:aws:s3:::123456789012-aws-eks-reference-platform-tfstate" }
 }
 override_resource {
+  target          = aws_s3_bucket.state_second
+  override_during = plan
+  values          = { arn = "arn:aws:s3:::123456789012-aws-eks-reference-platform-tfstate-us-west-2" }
+}
+override_resource {
   target          = aws_route53_zone.validation
   override_during = plan
   values          = { arn = "arn:aws:route53:::hostedzone/Z0VALIDATION000000000" }
@@ -106,8 +111,8 @@ run "guardrails" {
     error_message = "a workflow role may change and pass only the run's own roles"
   }
   assert {
-    condition     = one([for st in jsondecode(aws_iam_policy.guardrails.policy).Statement : st if st.Sid == "OneRegion"]).Condition.StringNotEquals["aws:RequestedRegion"] == "us-east-1"
-    error_message = "regional services are denied outside the one region"
+    condition     = toset(one([for st in jsondecode(aws_iam_policy.guardrails.policy).Statement : st if st.Sid == "OneRegion"]).Condition.StringNotEquals["aws:RequestedRegion"]) == toset(["us-east-1"])
+    error_message = "without a second region, regional services are denied outside us-east-1"
   }
   assert {
     condition     = aws_iam_role_policy_attachment.create_guardrails.policy_arn == aws_iam_policy.guardrails.arn && aws_iam_role_policy_attachment.sweep_guardrails.policy_arn == aws_iam_policy.guardrails.arn
@@ -131,12 +136,51 @@ run "boundary" {
 run "sweeper_creates_nothing" {
   command = plan
 
+  # Every action that could write or read a value, listed. A new one fails
+  # here until someone says why the delete-only role needs it.
   assert {
-    condition = alltrue([
+    condition = toset(flatten([
       for s in jsondecode(aws_iam_role_policy.sweep.policy).Statement :
-      alltrue([for a in flatten([s.Action]) : !can(regex(":(Create|Run|Put|Attach|Update|Modify|Start|Associate)", a)) || a == "s3:PutObject" || a == "autoscaling:UpdateAutoScalingGroup"])
+      [for a in flatten([s.Action]) : a if can(regex(":(Create|Run|Put|Attach|Update|Modify|Start|Associate|Disassociate|Set|Restore|Replicate|RemoveRegions|GetSecretValue|Decrypt|\\*)", a))]
+      ])) == toset([
+      "autoscaling:UpdateAutoScalingGroup",
+      "ec2:DisassociateAddress",
+      "ec2:DisassociateRouteTable",
+      "eks:DisassociateAccessPolicy",
+      "kms:Decrypt",
+      "s3:PutBucketOwnershipControls",
+      "s3:PutBucketPublicAccessBlock",
+      "s3:PutBucketVersioning",
+      "s3:PutEncryptionConfiguration",
+      "s3:PutLifecycleConfiguration",
+      "s3:PutObject",
+      "s3:PutReplicationConfiguration",
+      "secretsmanager:GetSecretValue",
+      "secretsmanager:RemoveRegionsFromReplication",
+      "secretsmanager:UpdateSecretVersionStage",
+      "sqs:SetQueueAttributes",
     ])
-    error_message = "the delete-only role may create nothing (its only writes are the run's state object and scaling a group to zero)"
+    error_message = "the delete-only role may create nothing: its writes are the ones listed here, each of which removes something of a run"
+  }
+  assert {
+    condition = { for s in jsondecode(aws_iam_role_policy.sweep.policy).Statement : s.Sid => s.Resource if contains([
+      "RemoveTheBackupBucketsSettings", "RemoveTheQueuePolicy", "RemoveTheClusterAdmins",
+      "RemoveTheDemoSecret", "ReadTheDemoSecretThroughSecretsManager",
+      ], s.Sid) } == {
+      RemoveTheBackupBucketsSettings         = "arn:aws:s3:::reference-platform*-velero-123456789012"
+      RemoveTheQueuePolicy                   = "arn:aws:sqs:*:123456789012:reference-platform*"
+      RemoveTheClusterAdmins                 = "arn:aws:eks:*:123456789012:access-entry/reference-platform*/*"
+      RemoveTheDemoSecret                    = "arn:aws:secretsmanager:*:123456789012:secret:demo/*"
+      ReadTheDemoSecretThroughSecretsManager = "arn:aws:kms:*:123456789012:key/*"
+    }
+    error_message = "each right added for terraform destroy reaches only what a run is named"
+  }
+  assert {
+    condition = one([for s in jsondecode(aws_iam_role_policy.sweep.policy).Statement : s if s.Sid == "ReadTheDemoSecretThroughSecretsManager"]).Condition.StringLike == {
+      "kms:ViaService"                  = "secretsmanager.*.amazonaws.com"
+      "kms:EncryptionContext:SecretARN" = "arn:aws:secretsmanager:*:123456789012:secret:demo/*"
+    }
+    error_message = "the delete-only role decrypts only the demo secret, and only through Secrets Manager"
   }
   assert {
     condition     = aws_iam_role_policy_attachment.sweep_read.policy_arn == "arn:aws:iam::aws:policy/ReadOnlyAccess"
@@ -184,6 +228,98 @@ run "state_bucket" {
     condition     = jsondecode(aws_s3_bucket_policy.state.policy).Statement[0].Condition.Bool["aws:SecureTransport"] == "false"
     error_message = "state is reached over TLS only"
   }
+}
+
+run "no_second_region_unless_asked" {
+  command = plan
+
+  assert {
+    condition = (
+      length(aws_s3_bucket.state_second) == 0 && length(aws_s3_bucket_versioning.state_second) == 0 &&
+      length(aws_s3_bucket_server_side_encryption_configuration.state_second) == 0 &&
+      length(aws_s3_bucket_public_access_block.state_second) == 0 && length(aws_s3_bucket_ownership_controls.state_second) == 0 &&
+      length(aws_s3_bucket_lifecycle_configuration.state_second) == 0 && length(aws_s3_bucket_policy.state_second) == 0
+    )
+    error_message = "without second_region nothing is made in another region"
+  }
+}
+
+run "two_regions_and_no_third" {
+  command = plan
+
+  variables {
+    second_region = "us-west-2"
+  }
+
+  assert {
+    condition     = toset(one([for st in jsondecode(aws_iam_policy.guardrails.policy).Statement : st if st.Sid == "OneRegion"]).Condition.StringNotEquals["aws:RequestedRegion"]) == toset(["us-east-1", "us-west-2"])
+    error_message = "regional services are denied outside us-east-1 and us-west-2"
+  }
+  assert {
+    condition     = toset(one([for st in jsondecode(aws_iam_policy.boundary.policy).Statement : st if st.Sid == "OneRegion"]).Condition.StringNotEquals["aws:RequestedRegion"]) == toset(["us-east-1", "us-west-2"])
+    error_message = "the boundary of the roles a run creates holds them to the same two regions"
+  }
+  assert {
+    condition = alltrue([for arn in [
+      "arn:aws:s3:::123456789012-aws-eks-reference-platform-tfstate",
+      "arn:aws:s3:::123456789012-aws-eks-reference-platform-tfstate-us-west-2",
+    ] : contains(one([for st in jsondecode(aws_iam_policy.guardrails.policy).Statement : st if st.Sid == "StateBucketStaysAsBuilt"]).Resource, arn)])
+    error_message = "no workflow role may reconfigure either state bucket"
+  }
+  assert {
+    condition = alltrue([for arn in [
+      "arn:aws:s3:::123456789012-aws-eks-reference-platform-tfstate-us-west-2",
+      "arn:aws:s3:::123456789012-aws-eks-reference-platform-tfstate-us-west-2/*",
+    ] : contains(one([for st in jsondecode(aws_iam_role_policy.sweep.policy).Statement : st if st.Sid == "ReadAndRewriteTheRunState"]).Resource, arn)])
+    error_message = "the delete-only role reads and rewrites run state in both regions"
+  }
+  assert {
+    condition = alltrue([for r in [
+      aws_s3_bucket.state_second[0].region, aws_s3_bucket_versioning.state_second[0].region,
+      aws_s3_bucket_server_side_encryption_configuration.state_second[0].region,
+      aws_s3_bucket_public_access_block.state_second[0].region, aws_s3_bucket_ownership_controls.state_second[0].region,
+      aws_s3_bucket_lifecycle_configuration.state_second[0].region, aws_s3_bucket_policy.state_second[0].region,
+    ] : r == "us-west-2"])
+    error_message = "the second state bucket and every setting of it are made in the second region"
+  }
+  assert {
+    condition = (
+      aws_s3_bucket_versioning.state_second[0].versioning_configuration[0].status == "Enabled" &&
+      aws_s3_bucket_public_access_block.state_second[0].block_public_acls &&
+      aws_s3_bucket_public_access_block.state_second[0].block_public_policy &&
+      aws_s3_bucket_public_access_block.state_second[0].ignore_public_acls &&
+      aws_s3_bucket_public_access_block.state_second[0].restrict_public_buckets &&
+      aws_s3_bucket_ownership_controls.state_second[0].rule[0].object_ownership == "BucketOwnerEnforced" &&
+      jsondecode(aws_s3_bucket_policy.state_second[0].policy).Statement[0].Condition.Bool["aws:SecureTransport"] == "false"
+    )
+    error_message = "the second state bucket is versioned, private and reached over TLS only, like the first"
+  }
+  # IAM refuses a managed policy over 6,144 characters and inline role
+  # policies over 10,240; an apply would be the first to say so.
+  assert {
+    condition     = length(aws_iam_policy.guardrails.policy) <= 6144 && length(aws_iam_policy.boundary.policy) <= 6144 && length(aws_iam_role_policy.sweep.policy) <= 10240
+    error_message = "a policy is longer than IAM accepts"
+  }
+}
+
+run "refuses_a_third_region_as_the_second" {
+  command = plan
+
+  variables {
+    second_region = "eu-west-1"
+  }
+
+  expect_failures = [var.second_region]
+}
+
+run "refuses_a_first_region_other_than_us_east_1" {
+  command = plan
+
+  variables {
+    region = "eu-central-1"
+  }
+
+  expect_failures = [var.region]
 }
 
 run "kill_switch_is_a_ceiling" {

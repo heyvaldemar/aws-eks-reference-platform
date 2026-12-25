@@ -165,3 +165,17 @@ No new account, role, key or OIDC subject. The two roles in `terraform/bootstrap
 ## How to explain this to a customer
 
 If an entire AWS region fails, today this platform and its data are gone until the region returns. The plan keeps a copy of the data and a small, mostly switched-off version of the platform in a second region, for about $77 a month. When the first region is lost, we switch the second one on, restore the latest complete copy, check that the data is really there, and only then send users to it. The aim is to be back within an hour and to lose at most half an hour of data. Those are targets, not results: they become results when we have cut off the first region on purpose and measured both. If you need to be back faster, the same design can be left running for about $250 a month.
+
+## 2026-12-25: the Terraform, planned against a mock and never applied
+
+Step 2 of the run plan. Everything below is checked by `terraform test` on a mocked provider, with planted violations. None of it has met an AWS account.
+
+**Where the two parts live.** `terraform/region-two/` is one root for both: the standing part with `second_region_enabled=true`, the switched-on part with `recovery=true` on top. One root, because a recovery resizes the standing node group and adds routes to the standing route tables; two roots would have to share those. What copies the data belongs to the main configuration, which owns the bucket and the secret: `var.second_region` there, null by default. The order is region-two, then the main configuration with its output, and at recovery region-two again with `-refresh=false`.
+
+**What the recovery passes.** The EBS CSI driver's Pod Identity association stands on its own, so installing the add-on at recovery passes no role. The admins of the second cluster are listed by hand, since the configuration does not ask IAM who is running it, and its hosted zone is taken by ID, so no plan calls Route 53.
+
+**The delete-only role needs more than "Permissions" above lists.** Terraform refreshes a secret version by reading its value and destroys it by moving its stages, and AWS's `ReadOnlyAccess` allows neither `secretsmanager:GetSecretValue` nor the `kms:Decrypt` behind it. The role gets both for `demo/*` only. Read from the provider's source (v6.75.0) and from the text of the managed policy, not observed. If it is right, today's sweeper could not destroy a leftover run in one region either.
+
+**The limit to two regions.** The main configuration refuses a copy unless region one is us-east-1 and the second is us-west-2; the second root refuses every other region; the bootstrap's guardrail and permissions boundary allow those two and no third.
+
+**Still only AWS can say:** that EKS keeps the add-ons before a node group healthy with no node and resizes the group from zero; that the recovery's plan makes no IAM call under the session policy; that replication of KMS objects and the secret's replica work with these rights; that the pinned add-on builds are offered in us-west-2 and the quotas are enough; and whether the sweeper's new rights are all it lacks. The sweeper still reads one region, so nothing here is to be applied before step 3.

@@ -24,6 +24,11 @@ output "state_bucket" {
   value = aws_s3_bucket.state.bucket
 }
 
+output "second_state_bucket" {
+  description = "The state bucket in the second region, null without one."
+  value       = one(aws_s3_bucket.state_second[*].bucket)
+}
+
 output "validation_domain" {
   value = var.validation_domain
 }
