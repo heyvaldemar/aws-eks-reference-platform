@@ -2,6 +2,7 @@
 """Fail if a pinned image cannot run on the nodes it would be scheduled on.
 
     scripts/check-platforms.py out/kind out/eks
+    scripts/check-platforms.py record
     scripts/check-platforms.py selftest
 
 A digest pins bytes, not architectures. On 11 November 2026 the weekly EKS
@@ -12,9 +13,9 @@ arm64 system nodes could not pull it, and every check before AWS had passed,
 because every runner here is amd64.
 
 For each image reference scripts/check-images.py finds in out/<env>, this
-asks the registry for the manifest its digest names and reads the platforms
-it lists (a single-platform manifest through its config blob), and requires
-every platform that env's nodes can run:
+reads the manifest its digest names and the platforms it lists (a
+single-platform manifest through its config blob), and requires every
+platform that env's nodes can run:
 
   kind  linux/amd64: the kind node is a container on the amd64 GitHub runner.
   eks   the architecture of the system node group's AMI (`ami_type` in
@@ -26,9 +27,24 @@ The registries are asked anonymously over the registry HTTP API, so no
 docker login is read and none is needed. A request that is throttled (429),
 fails on the server (5xx) or times out is tried three times; a reference
 still unanswered is reported as not checked, and fails the check, because
-nothing is known about where it can run. `selftest` runs the same code
-against a registry made of fixtures and needs no network.
+nothing is known about where it can run.
+
+public.ecr.aws is read differently. It meters how much data an address takes
+without a login, GitHub's runners share their addresses, and from
+24 December 2026 it answered some of them a manifest GET with "429
+toomanyrequests: Data limit exceeded" while still answering HEAD. So its
+manifests are kept in tests/static/image-manifests and the registry is asked
+by HEAD whether it still holds the digest. A copy counts only if its bytes
+hash to the digest the platform pins, so it lists what the registry's
+manifest lists. A reference with no copy, with an altered copy, or whose
+HEAD is not answered is not checked, and fails. `record` writes the missing
+copies from out/kind and out/eks, on a machine the registry still serves, and
+removes the ones no reference needs.
+
+`selftest` runs the same code against a registry made of fixtures and needs
+no network.
 """
+import hashlib
 import importlib.util
 import json
 import os
@@ -52,7 +68,10 @@ ACCEPT = ", ".join([
     "application/vnd.oci.image.manifest.v1+json",
     "application/vnd.docker.distribution.manifest.v2+json",
 ])
+BLOB_ACCEPT = "application/octet-stream, */*"
 INDEXES = ("application/vnd.oci.image.index.v1+json", "application/vnd.docker.distribution.manifest.list.v2+json")
+COPIES = os.path.join(ROOT, "tests", "static", "image-manifests")
+COPIED = ("public.ecr.aws",)  # registries read from COPIES and asked by HEAD
 WAITS = (20, 60)  # between the three tries of one request
 TIMEOUT = 30
 KIND_PLATFORMS = {"linux/amd64"}
@@ -60,7 +79,8 @@ AMI_ARCH = (("ARM_64", "arm64"), ("x86_64", "amd64"))
 
 
 class Unchecked(Exception):
-    """The registry did not answer, so the platforms are not known."""
+    """The registry did not answer, or there is no copy to trust, so the
+    platforms are not known."""
 
 
 # --- references -------------------------------------------------------------
@@ -84,13 +104,30 @@ def parse(ref):
 
 # --- the registry -----------------------------------------------------------
 
+def sha256(body):
+    return "sha256:" + hashlib.sha256(body).hexdigest()
+
+
+def copy_path(copies, digest):
+    return os.path.join(copies, digest.replace(":", "-") + ".json")
+
+
+def config_of(doc):
+    config = (doc.get("config") or {}).get("digest")
+    if not config:
+        raise Unchecked("a manifest with no config")
+    return config
+
+
 class Registry:
     """Anonymous reads of manifests and blobs, with one bearer token per
-    realm and scope, kept in memory only."""
+    realm and scope, kept in memory only. For a registry in COPIED the bytes
+    come from `copies` and only a HEAD goes to the registry."""
 
-    def __init__(self, waits=WAITS):
+    def __init__(self, waits=WAITS, copies=COPIES):
         self.tokens = {}
         self.waits = waits
+        self.copies = copies
 
     def _token(self, challenge):
         params = dict(re.findall(r'(\w+)="([^"]*)"', challenge))
@@ -105,8 +142,9 @@ class Registry:
             self.tokens[key] = body.get("token") or body.get("access_token")
         return self.tokens[key]
 
-    def _get_once(self, url, accept):
-        req = urllib.request.Request(url, headers={"Accept": accept, "User-Agent": "check-platforms"})
+    def _get_once(self, url, accept, method="GET"):
+        headers = {"Accept": accept, "User-Agent": "check-platforms"}
+        req = urllib.request.Request(url, headers=headers, method=method)
         try:
             with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
                 return r.headers.get("Content-Type", ""), r.read()
@@ -117,19 +155,19 @@ class Registry:
             final = e.geturl()
         if not challenge.lower().startswith("bearer"):
             raise Unchecked("the registry asks for %s, not an anonymous token" % (challenge.split(" ")[0] or "nothing"))
-        req = urllib.request.Request(final, headers={"Accept": accept, "User-Agent": "check-platforms"})
+        req = urllib.request.Request(final, headers=headers, method=method)
         # Not forwarded on a redirect: a blob is served from another host.
         req.add_unredirected_header("Authorization", "Bearer " + self._token(challenge))
         with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
             return r.headers.get("Content-Type", ""), r.read()
 
-    def get(self, url, accept):
+    def get(self, url, accept, method="GET"):
         last = None
         for attempt in range(len(self.waits) + 1):
             if attempt:
                 time.sleep(self.waits[attempt - 1])
             try:
-                return self._get_once(url, accept)
+                return self._get_once(url, accept, method)
             except urllib.error.HTTPError as e:
                 if e.code != 429 and e.code < 500:
                     raise Unchecked("HTTP %d" % e.code)
@@ -138,16 +176,34 @@ class Registry:
                 last = str(getattr(e, "reason", e))
         raise Unchecked("%s, %d tries over %d seconds" % (last, len(self.waits) + 1, sum(self.waits)))
 
+    def copy(self, digest):
+        """The bytes `digest` names, from `copies`, or Unchecked."""
+        path = copy_path(self.copies, digest)
+        if not os.path.isfile(path):
+            raise Unchecked("no copy of it in tests/static/image-manifests; "
+                            "`scripts/check-platforms.py record` writes one")
+        with open(path, "rb") as f:
+            body = f.read()
+        if sha256(body) != digest:
+            raise Unchecked("its copy %s does not hash to that digest" % os.path.basename(path))
+        return body
+
     def platforms(self, host, repo, digest):
         base = "https://%s/v2/%s" % (host, repo)
-        ctype, body = self.get("%s/manifests/%s" % (base, digest), ACCEPT)
+        url = "%s/manifests/%s" % (base, digest)
+        if host in COPIED:
+            body = self.copy(digest)
+            ctype, _ = self.get(url, ACCEPT, "HEAD")  # the registry still holds it
+        else:
+            ctype, body = self.get(url, ACCEPT)
         doc = json.loads(body)
         if doc.get("mediaType", ctype.split(";")[0]) in INDEXES or "manifests" in doc:
             return platforms_of_index(doc)
-        config = (doc.get("config") or {}).get("digest")
-        if not config:
-            raise Unchecked("a manifest with no config")
-        _, blob = self.get("%s/blobs/%s" % (base, config), "application/octet-stream, */*")
+        config = config_of(doc)
+        if host in COPIED:
+            blob = self.copy(config)
+        else:
+            _, blob = self.get("%s/blobs/%s" % (base, config), BLOB_ACCEPT)
         cfg = json.loads(blob)
         return {"%s/%s" % (cfg.get("os"), cfg.get("architecture"))}
 
@@ -157,6 +213,59 @@ def platforms_of_index(doc):
     return {"%s/%s" % (m["platform"]["os"], m["platform"]["architecture"])
             for m in doc.get("manifests", [])
             if m.get("platform") and m["platform"].get("architecture") not in (None, "unknown")}
+
+
+# --- the copies -------------------------------------------------------------
+
+def record(dirs, registry, out=print):
+    """Write into registry.copies the manifest of every reference in `dirs` to
+    a registry in COPIED (and, for a single-platform image, its config), each
+    only if it hashes to its digest, and remove the copies no reference needs.
+    Returns the number of references not recorded; nothing is removed then."""
+    needed, failed = set(), 0
+
+    def keep(url, accept, digest):
+        path = copy_path(registry.copies, digest)
+        needed.add(os.path.basename(path))
+        try:
+            return registry.copy(digest)
+        except Unchecked:
+            pass  # none yet, or an altered one: ask the registry
+        _, body = registry.get(url, accept)
+        if sha256(body) != digest:
+            raise Unchecked("the registry's answer does not hash to %s" % digest)
+        os.makedirs(registry.copies, exist_ok=True)
+        with open(path, "wb") as f:
+            f.write(body)
+        out("recorded  %s from %s" % (os.path.basename(path), url))
+        return body
+
+    refs = set()
+    for d in dirs:
+        found = {ref for _, _, _, ref in check_images.references(d) if "@sha256:" in ref}
+        if not found:  # a render that did not finish would remove every copy
+            out("NOT RECORDED  %s holds no pinned image: render it first" % d)
+            return 1
+        refs |= found
+    for ref in sorted(refs):
+        host, repo, digest = parse(ref)
+        if host not in COPIED:
+            continue
+        base = "https://%s/v2/%s" % (host, repo)
+        try:
+            doc = json.loads(keep("%s/manifests/%s" % (base, digest), ACCEPT, digest))
+            if "manifests" not in doc:
+                config = config_of(doc)
+                keep("%s/blobs/%s" % (base, config), BLOB_ACCEPT, config)
+        except Unchecked as e:
+            out("NOT RECORDED  %s: %s" % (ref, e))
+            failed += 1
+    if not failed and os.path.isdir(registry.copies):
+        for name in sorted(set(os.listdir(registry.copies)) - needed):
+            os.remove(os.path.join(registry.copies, name))
+            out("removed   %s: no reference needs it" % name)
+    out("%d copies needed, %d references not recorded" % (len(needed), failed))
+    return failed
 
 
 # --- where each environment runs --------------------------------------------
@@ -243,10 +352,20 @@ def selftest():
     digest = lambda c: "sha256:" + c * 64
     full = {"linux/amd64", "linux/arm64", "linux/arm"}
     calls = {}
+    served, head_says = {}, {}  # public.ecr.aws: what GET still serves; what HEAD refuses with
 
     class Fake(Registry):
-        def _get_once(self, url, accept):
-            calls[url] = calls.get(url, 0) + 1
+        def _get_once(self, url, accept, method="GET"):
+            calls[method, url] = calls.get((method, url), 0) + 1
+            if url.startswith("https://public.ecr.aws/"):  # GET over its data limit, HEAD answered
+                d = url.rsplit("/", 1)[1]
+                if method == "HEAD":
+                    if d in head_says:
+                        raise urllib.error.HTTPError(url, head_says[d], "refused", {}, None)
+                    return INDEXES[0], b""
+                if d in served:
+                    return INDEXES[0], served[d]
+                raise urllib.error.HTTPError(url, 429, "Too Many Requests", {}, None)
             if "throttled.example" in url:
                 raise urllib.error.HTTPError(url, 429, "Too Many Requests", {}, None)
             if url.endswith(digest("a")):  # an index for every platform, and an attestation
@@ -297,15 +416,77 @@ def selftest():
     want(check([("kind", KIND_PLATFORMS, [c])], reg, out) == 1, "a single arm64 manifest fails kind")
     want(check([("eks", {"linux/arm64"}, [c])], reg, out) == 0, "a single arm64 manifest passes arm64 nodes")
     want(check([("eks", eks, [t])], reg, out) == 1, "a throttled registry fails, not passes")
-    want(calls.get("https://throttled.example/v2/x/t/manifests/" + digest("e")) == 3, "a throttled request is tried 3 times")
+    want(calls.get(("GET", "https://throttled.example/v2/x/t/manifests/" + digest("e"))) == 3,
+         "a throttled request is tried 3 times")
     want(check([("eks", eks, ["quay.io/x/gone:1@" + digest("f")])], reg, out) == 1, "a digest the registry lacks fails")
+
+    index = lambda *archs: {"mediaType": INDEXES[0],
+                            "manifests": [{"platform": {"os": "linux", "architecture": x}} for x in archs]}
+    ecr = lambda d: "public.ecr.aws/x/e:1@" + d
+    with tempfile.TemporaryDirectory() as store:
+        def copy(doc):
+            body = json.dumps(doc).encode()
+            with open(copy_path(store, sha256(body)), "wb") as f:
+                f.write(body)
+            return sha256(body)
+
+        def one(need, d):  # (references that failed, the line printed for this one)
+            lines = []
+            return check([("eks", need, [ecr(d)])], reg, lines.append), lines[0]
+
+        both, amd = copy(index("amd64", "arm64")), copy(index("amd64"))
+        single = copy({"mediaType": "application/vnd.oci.image.manifest.v1+json",
+                       "config": {"digest": copy({"os": "linux", "architecture": "arm64"})}})
+        gone, busy = copy(index("amd64", "arm64", "s390x")), copy(index("amd64", "arm64", "ppc64le"))
+        head_says.update({gone: 404, busy: 429})
+        altered = copy(index("amd64", "arm64", "riscv64"))
+        with open(copy_path(store, altered), "ab") as f:
+            f.write(b" ")
+        reg = Fake(waits=(0, 0), copies=store)
+        want(one(eks, both)[0] == 0, "a copy and a HEAD are enough while GET is over the data limit")
+        want(one(eks, amd)[1].startswith("MISSING"), "an amd64-only copy fails eks")
+        want(one({"linux/arm64"}, single)[0] == 0, "a single manifest and its config are read from copies")
+        want(one({"linux/amd64"}, single)[1].startswith("MISSING"), "a single arm64 copy fails amd64 nodes")
+        for d, why, what in ((digest("9"), "no copy of it", "a reference with no copy fails"),
+                             (altered, "does not hash", "an altered copy fails"),
+                             (gone, "HTTP 404", "a digest ECR Public no longer holds fails, copy or not"),
+                             (busy, "HTTP 429, 3 tries", "a HEAD that stays throttled fails")):
+            n, line = one(eks, d)
+            want(n == 1 and line.startswith("UNCHECKED") and why in line, "%s: %s" % (what, line))
+        want(not any(m == "GET" and "public.ecr.aws" in u for m, u in calls), "no manifest is downloaded from ECR Public")
+
+    with tempfile.TemporaryDirectory() as d:
+        store, rendered = os.path.join(d, "copies"), os.path.join(d, "eks")
+        os.makedirs(store)
+        os.makedirs(rendered)
+        good = json.dumps(index("amd64", "arm64")).encode()
+        served[sha256(good)] = good
+        served[digest("8")] = b'{"manifests": []}'  # bytes that do not hash to the digest asked for
+        name = os.path.basename(copy_path(store, sha256(good)))
+        open(os.path.join(store, "sha256-stale.json"), "w").close()
+        pod = lambda *ds: open(os.path.join(rendered, "pod.yaml"), "w").write(
+            "kind: Pod\nmetadata: {name: p}\nimages: [%s]\n" % ", ".join('"%s"' % ecr(x) for x in ds))
+        reg = Fake(waits=(0, 0), copies=store)
+        pod(sha256(good), digest("8"))
+        want(record([rendered], reg, out) == 1 and sorted(os.listdir(store)) == sorted([name, "sha256-stale.json"]),
+             "record keeps no bytes that do not hash to their digest, and removes nothing when one failed")
+        pod(sha256(good))
+        want(record([rendered], reg, out) == 0 and os.listdir(store) == [name],
+             "record writes the copy a reference needs and removes the rest")
+        want(os.path.isfile(os.path.join(store, name)) and open(os.path.join(store, name), "rb").read() == good,
+             "the copy is the registry's bytes")
+        empty = os.path.join(d, "kind")
+        os.makedirs(empty)
+        want(record([empty], reg, out) == 1 and os.listdir(store) == [name],
+             "record removes nothing when a render holds no image")
 
     if fails:
         print(log.getvalue())
         print("selftest: FAILED: " + "; ".join(fails))
         return 1
     print("selftest: ok (amd64-only index fails eks and passes kind; arm64-only manifest read through its config; "
-          "throttled registry tried 3 times and fails; node platforms read from ami_type and NodePools)")
+          "throttled registry tried 3 times and fails; node platforms read from ami_type and NodePools; "
+          "ECR Public read from copies that hash to their digest, with a HEAD, and fails without one)")
     return 0
 
 
@@ -314,4 +495,7 @@ if __name__ == "__main__":
         sys.exit(__doc__)
     if sys.argv[1:] == ["selftest"]:
         sys.exit(selftest())
+    if sys.argv[1:] == ["record"]:
+        # Both renders, so that a copy only one of them needs is not removed.
+        sys.exit(1 if record([os.path.join(ROOT, "out", env) for env in ("kind", "eks")], Registry()) else 0)
     sys.exit(main(sys.argv[1:]))

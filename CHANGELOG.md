@@ -19,6 +19,10 @@ All notable changes to this project are documented here. The format follows [Kee
 - `terraform/bootstrap-aws` refuses a `region` other than us-east-1 (ADR 14 names the two regions). It accepted any region before.
 - The AWS configuration's EC2NodeClass takes `spec.instanceProfile` from a cluster whose `karpenter_node_role` annotation is `none`, and `spec.role` as before from every other; region one's render is unchanged.
 
+### Fixed
+
+- The `platforms` check reads `public.ecr.aws` images from copies of their manifests committed in `tests/static/image-manifests`, and asks the registry by `HEAD` whether it still holds each digest. Verification was red with four references not checked, HTTP 429 after three tries: on main ([51474550936](https://github.com/heyvaldemar/aws-eks-reference-platform/actions/runs/51474550936), 24 December 2026) and on pull request 56 ([51698564043](https://github.com/heyvaldemar/aws-eks-reference-platform/actions/runs/51698564043), 25 December). A probe on four GitHub runners ([51703130759](https://github.com/heyvaldemar/aws-eks-reference-platform/actions/runs/51703130759), 25 December) found the cause: on two of them every manifest `GET` was answered `429 toomanyrequests: Data limit exceeded`, with every User-Agent and token tried, while `HEAD` answered 200; on the other two all passed. ECR Public limits how much data is taken without a login (500 GB a month); that it counts by address, which hosted runners share, is inferred from the probe, not documented by AWS. A copy counts only if it hashes to the digest the platform pins, so it lists what the registry's manifest lists, and a reference with no copy, an altered one or an unanswered `HEAD` is still not checked and fails. `scripts/check-platforms.py record` writes the copies, on a machine the registry still serves. Two plants: a pin moved to a digest with no copy, and a repository that does not hold its pinned digest; the selftest covers the altered copy and the unanswered `HEAD`. README and the success plan already said 32 planted violations while `tests/static/plants.tsv` held 30; with these two rows it holds 32.
+
 ## [1.3.5] - 2026-12-20
 
 ### Added

@@ -13,7 +13,7 @@ The plan behind [ADR 14](decisions/0014-second-region-pilot-light.md), written o
 | Checks, replication on, the copies checked, secret changed | 6 | allowance |
 | Fault one: replication off, a backup refused, repair | 20 | allowance |
 | Markers, with a backup every 5 minutes | 30 | chosen |
-| Cut and recovery | 40 | upper end of the expected 25 to 40 |
+| Cut and recovery | 40 | upper end of the expected 25 to 40; the change of the API's address list is inside it, not measured |
 | Record the result, faults two and three | 18 | allowance |
 | Teardown, both regions at once | 19 | 13m11s and 13m24s for destroy, plus cleanup |
 | **Total** | **160** | 2 h 40 min |

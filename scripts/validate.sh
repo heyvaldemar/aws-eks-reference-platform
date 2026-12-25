@@ -6,7 +6,8 @@
 #   platforms     every pinned digest lists each platform its nodes run: amd64
 #                 on kind; on EKS the system AMI's and every architecture the
 #                 Karpenter NodePools allow (check-platforms.py, asks the
-#                 registries)
+#                 registries; public.ecr.aws by HEAD only, with the manifests
+#                 from tests/static/image-manifests)
 #   render-drift  every field a chart makes anew on each render (a generated
 #                 CA, certificate or key) held by its Application's
 #                 ignoreDifferences with RespectIgnoreDifferences, so a second
