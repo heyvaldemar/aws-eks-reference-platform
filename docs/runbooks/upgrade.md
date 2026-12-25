@@ -20,6 +20,14 @@ The weekly freshness job (`scripts/check-freshness.py`) reports a pin that fell 
    docker buildx imagetools inspect <repository>:<tag> | awk '/^Digest:/{print $2}'
    ```
 
+   A `public.ecr.aws` image also needs a copy of its manifest in `tests/static/image-manifests`: the `platforms` check reads the copy, because the registry stops serving manifests to some CI runners (`scripts/check-platforms.py` says why). After pinning, write the copies and commit what changed there:
+
+   ```bash
+   ./scripts/validate.sh render && python3 scripts/check-platforms.py record
+   ```
+
+   Moving the AWS Load Balancer Controller also moves the digest in its row of `tests/static/plants.tsv`; a row left on the old digest is reported stale and fails Verification.
+
 4. Read the component's own upgrade notes for the versions in between. CRD changes and removed values are the usual breakage; `make check` catches a removed value only if the chart validates its values.
 5. Open a pull request. Verification and kind e2e must pass, including the upgrade job that installs the previous release and moves it to your commit.
 6. Cut the release as `CHANGELOG.md` describes, with an Upgrading section if anything in it needs a person.
