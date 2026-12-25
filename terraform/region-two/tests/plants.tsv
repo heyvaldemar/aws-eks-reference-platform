@@ -31,3 +31,4 @@
 "addons.tf"	"service_account = \"ebs-csi-controller-sa\""	"service_account = \"ebs-csi\""	"the EBS CSI driver's identity bound to the wrong service account"
 "addons.tf"	"metrics-server     = { version = \"v0.9.0-eksbuild.13\" }"	"metrics-server     = { version = \"v0.9.0-eksbuild.12\" }"	"metrics-server held on another build than region one's"
 "variables.tf"	"default     = \"1.37\""	"default     = \"1.36\""	"the second region on another Kubernetes version"
+"karpenter.tf"	"resource \"aws_iam_instance_profile\" \"karpenter_node\" {\n  count = local.standing\n"	"resource \"aws_iam_instance_profile\" \"karpenter_node\" {\n  count = local.switched\n"	"Karpenter's instance profile made only at recovery, which needs IAM with region one lost"

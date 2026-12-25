@@ -31,7 +31,7 @@
 # re-applied with the new PLATFORM_REVISION.
 set -euo pipefail
 
-ENV="${1:?usage: bootstrap.sh kind|eks}"
+ENV="${1:?usage: bootstrap.sh kind|eks|eks-region-two}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CLUSTER_FILE="$ROOT/platform/clusters/$ENV.env"
 [ -f "$CLUSTER_FILE" ] || { echo "no cluster file $CLUSTER_FILE" >&2; exit 1; }

@@ -1,8 +1,9 @@
 # The first output goes to the main configuration as var.second_region, which
-# turns on replication there. The others carry the names the Makefile's
-# eks-bootstrap reads from the main configuration, so a recovery can pass them
-# to bootstrap/bootstrap.sh the same way. None is a credential. All are null
-# while the second region is off.
+# turns on replication there. The others are what
+# `bootstrap/bootstrap.sh eks-region-two` takes (platform/clusters/eks-region-two.env),
+# under the names the Makefile's eks-bootstrap reads from the main
+# configuration, except that Karpenter gets an instance profile, not a role.
+# None is a credential. All are null while the second region is off.
 
 output "second_region" {
   value = var.second_region_enabled ? {
@@ -36,8 +37,8 @@ output "velero_bucket" {
   value = one(aws_s3_bucket.velero[*].bucket)
 }
 
-output "karpenter_node_role" {
-  value = one(aws_iam_role.karpenter_node[*].name)
+output "karpenter_instance_profile" {
+  value = one(aws_iam_instance_profile.karpenter_node[*].name)
 }
 
 output "karpenter_interruption_queue" {

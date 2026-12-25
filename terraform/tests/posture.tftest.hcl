@@ -396,6 +396,10 @@ run "copies_for_a_second_region" {
     condition     = !strcontains(aws_iam_role_policy.replication[0].policy, "\"*\"") && !strcontains(aws_iam_role_policy.replication[0].policy, "s3:GetObject\"")
     error_message = "the replication role names its buckets and keys, and reads no replica"
   }
+  assert {
+    condition     = toset(flatten([for s in jsondecode(aws_iam_role_policy.replication[0].policy).Statement : s.Action if s.Resource == "arn:aws:kms:us-west-2:123456789012:key/11111111-1111-1111-1111-111111111111"])) == toset(["kms:Decrypt", "kms:Encrypt", "kms:GenerateDataKey"])
+    error_message = "on the second region's key the role encrypts replicas and decrypts the bucket key, which S3 asks for when the buckets use one"
+  }
 }
 
 run "refuses_a_third_region_for_the_copy" {

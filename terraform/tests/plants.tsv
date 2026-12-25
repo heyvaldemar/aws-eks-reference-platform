@@ -35,3 +35,4 @@
 "variables.tf"	"try(var.second_region.region, \"\") == \"us-west-2\""	"contains([\"us-west-2\", \"eu-west-1\"], try(var.second_region.region, \"\"))"	"a third region accepted for the copy"
 "variables.tf"	"var.region == \"us-east-1\" && "	""	"a copy accepted from a first region that is not us-east-1"
 "variables.tf"	"[3] == var.second_region.region, false)"	"[3] != \"\", false)"	"a copy key outside the second region accepted"
+"replication.tf"	"Action   = [\"kms:Decrypt\", \"kms:Encrypt\", \"kms:GenerateDataKey\"]"	"Action   = [\"kms:Encrypt\", \"kms:GenerateDataKey\"]"	"no kms:Decrypt on the second region's key, so bucket-key replicas fail"

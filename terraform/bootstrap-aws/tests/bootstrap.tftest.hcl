@@ -160,7 +160,7 @@ run "sweeper_creates_nothing" {
       "secretsmanager:UpdateSecretVersionStage",
       "sqs:SetQueueAttributes",
     ])
-    error_message = "the delete-only role may create nothing: its writes are the ones listed here, each of which removes something of a run"
+    error_message = "the delete-only role's writes are exactly the ones listed here, each there to remove something of a run; IAM cannot limit a Put or a Set to removing, so a new one needs its reason"
   }
   assert {
     condition = { for s in jsondecode(aws_iam_role_policy.sweep.policy).Statement : s.Sid => s.Resource if contains([

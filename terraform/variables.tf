@@ -53,6 +53,10 @@ variable "second_region" {
     terraform/region-two, applied first: replication of the Velero bucket and
     a replica of the demo tenant's secret. With it set, region one is
     us-east-1 and the second region is us-west-2.
+
+    Once set, pass it on every later apply: an apply without it removes the
+    replication, its role and the secret's replica, and says so only in the
+    plan. Objects written while it is off are never copied.
   EOT
   type = object({
     region            = string

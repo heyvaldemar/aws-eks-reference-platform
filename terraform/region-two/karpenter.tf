@@ -1,5 +1,11 @@
 # What Karpenter needs besides its controller role: the role of the nodes it
-# launches and the queue of EC2 events, as in terraform/karpenter.tf.
+# launches, their instance profile and the queue of EC2 events. The role and
+# the queue are as in terraform/karpenter.tf.
+#
+# The profile is not in region one. There the EC2NodeClass names the role and
+# Karpenter makes a profile itself, through IAM, whose control plane is in
+# us-east-1. Here the profile stands before the loss and the node class names
+# it (platform/appsets/aws-config.yaml), so launching a node needs no IAM call.
 
 resource "aws_iam_role" "karpenter_node" {
   count                = local.standing
@@ -13,6 +19,12 @@ resource "aws_iam_role" "karpenter_node" {
       Action    = "sts:AssumeRole"
     }]
   })
+}
+
+resource "aws_iam_instance_profile" "karpenter_node" {
+  count = local.standing
+  name  = "${local.name}-karpenter-node"
+  role  = aws_iam_role.karpenter_node[0].name
 }
 
 resource "aws_iam_role_policy_attachment" "karpenter_node" {

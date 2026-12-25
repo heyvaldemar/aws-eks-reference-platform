@@ -1,6 +1,6 @@
 # The first region-loss run: price and steps
 
-The plan behind [ADR 14](decisions/0014-second-region-pilot-light.md), written on 2026-12-23. Nothing here has run. Step 1, the checker, exists: `scripts/region-loss-check.py`. Every price is an estimate from AWS list prices read that day; every duration is taken from a named run or marked as an allowance.
+The plan behind [ADR 14](decisions/0014-second-region-pilot-light.md), written on 2026-12-23. Nothing here has run. Step 1, the checker, exists: `scripts/region-loss-check.py`. Step 2, the Terraform, is written and planned against a mocked provider only (`terraform/region-two/`). Every price is an estimate from AWS list prices read that day; every duration is taken from a named run or marked as an allowance.
 
 ## The price of the first run
 
@@ -10,13 +10,17 @@ The plan behind [ADR 14](decisions/0014-second-region-pilot-light.md), written o
 |---|---|---|
 | Apply region one and region two's standing part | 15 | 13m27s and 14m08s for a whole region ([51273608373](https://github.com/heyvaldemar/aws-eks-reference-platform/actions/runs/51273608373), [50579523345](https://github.com/heyvaldemar/aws-eks-reference-platform/actions/runs/50579523345)) |
 | Install the platform in region one | 12 | 8m03s and 12m00s in the same runs |
-| Checks, replication on, secret changed | 6 | allowance |
+| Checks, replication on, the copies checked, secret changed | 6 | allowance |
 | Fault one: replication off, a backup refused, repair | 20 | allowance |
 | Markers, with a backup every 5 minutes | 30 | chosen |
 | Cut and recovery | 40 | upper end of the expected 25 to 40 |
 | Record the result, faults two and three | 18 | allowance |
 | Teardown, both regions at once | 19 | 13m11s and 13m24s for destroy, plus cleanup |
 | **Total** | **160** | 2 h 40 min |
+
+**The copies are checked right after replication is on, and the run stops if they fail.** An apply ends green whether or not they work: the provider does not wait for the secret's replica, and S3 accepts a rule without trying the key. The run writes one object to the root of region one's bucket (a name with no `/`, so Velero sees no folder of its own broken), then asks `aws secretsmanager describe-secret` and `aws s3api head-object` and gives both answers to `scripts/region-loss-check.py copies` until it says they are ready, for 15 minutes at the most. Fault one, the markers and the cut are not started before that.
+
+**The recovery includes a change of the API's address list.** Region two's standing part is applied with the address of the machine that applies it, and the recovery passes the address of the machine that recovers, as a real one would have to: nobody knows that address before the loss. EKS updates the cluster's configuration before the node group grows. The update's time has not been measured; it is inside the 40 minutes allowed for the cut and recovery and inside the measured recovery time.
 
 ### What an hour costs
 
@@ -72,7 +76,7 @@ What a mocked provider or kind can prove is proven there first. AWS is asked onl
 | # | By | Step | Proven without a cloud | Only AWS can prove |
 |---|---|---|---|---|
 | 1 | 2027-01-08 | The checker: ledger, manifest, RTO and RPO arithmetic, and the three faults as fixtures | all of it | nothing |
-| 2 | 2027-01-08 | Terraform: the standing part, the switched-on root, replication, the secret's replica, two regions in the bootstrap's guardrail, the delete-only role's added rights | `terraform test` with a mocked provider, and a planted violation for each new rule: replication without KMS objects, a third region allowed, a node group standing above zero | that the IAM policies are enough, that the add-ons install, the real times |
+| 2 | 2027-01-08 | Terraform: the standing part, the switched-on part, replication, the secret's replica, two regions in the bootstrap's guardrail, the delete-only role's added rights | `terraform test` with a mocked provider, and a planted violation for each new rule: replication without KMS objects, a third region allowed, a node group standing above zero | that the IAM policies are enough, that the add-ons install, the real times |
 | 3 | 2027-01-15 | The sweeper and the residue search read both regions. The maintainer applies the bootstrap change and reads the quotas in both regions | the region is read from a run's saved variables; both buckets are listed (with a stubbed `aws`) | the sweeper removing a small leftover from region two: a VPC and a key, put there on purpose for that |
 | 4 | 2027-01-15 | The rehearsal on kind: two clusters, two SeaweedFS buckets, a copy job in place of S3 replication. Cluster one is cut from the network while markers are written, cluster two restores | the order of recovery, that incomplete backups are refused, holes, all three faults, that the demo comes back from the *other* bucket | S3's replication and its lag, Secrets Manager, Pod Identity, the load balancer, Route 53, Let's Encrypt |
 | 5 | 2027-01-13 | A restore on EKS, added to `tests/eks/run.sh`. It rides on the scheduled run of that day, so there is no extra run to pay for; the one of 2027-01-20 is the reserve | the same steps pass on kind daily | that a volume restores onto EBS at all, and how long it takes |

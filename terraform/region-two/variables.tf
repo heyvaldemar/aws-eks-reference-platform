@@ -92,7 +92,7 @@ variable "acme_environment" {
 }
 
 variable "cluster_endpoint_public_access_cidrs" {
-  description = "CIDRs allowed to reach the Kubernetes API over the internet. Required when the second region is enabled; no /0."
+  description = "CIDRs allowed to reach the Kubernetes API over the internet. Required when the second region is enabled; no /0. A recovery passes the address of the machine that recovers (README, Order)."
   type        = list(string)
   default     = []
 

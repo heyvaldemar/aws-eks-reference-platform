@@ -8,7 +8,7 @@ What ADR 10 asks of the AWS account before the first validation run, applied onc
 |---|---|
 | GitHub OIDC provider | workflows get short-lived credentials; no access key exists anywhere |
 | `platform-validation-create` role | assumed only by this repository's `aws-validation` environment; creates and destroys a run |
-| `platform-validation-sweep` role | assumed only by the `aws-sweeper` environment; reads everything, deletes what a run makes, creates nothing; the rights that are named Put or Set only remove, and reach only what a run is named |
+| `platform-validation-sweep` role | assumed only by the `aws-sweeper` environment; reads everything, deletes what a run makes, creates no resource; the rights named Put or Set are there to remove a run's settings, IAM cannot limit them to removing, so each is held to the names a run takes |
 | Guardrails on both roles | no IAM users or access keys, no billing or budget changes, no change to the bootstrap's own roles, policies, state buckets or zone, us-east-1 only (and us-west-2 with `second_region`); roles changed or passed only under the run's name prefix |
 | Permissions boundary | every role a run creates must carry it, and it carries the guardrails' denies, so creating a role is not a way around them |
 | State bucket | versioned, encrypted, private, TLS only; one state file per run |

@@ -167,6 +167,10 @@ run "the_copy_of_the_backups_has_every_control_of_the_first" {
     condition     = aws_sqs_queue.karpenter_interruption[0].sqs_managed_sse_enabled
     error_message = "the interruption queue is encrypted"
   }
+  assert {
+    condition     = aws_iam_instance_profile.karpenter_node[0].name == "reference-platform-b-karpenter-node" && aws_iam_instance_profile.karpenter_node[0].role == aws_iam_role.karpenter_node[0].name && output.karpenter_instance_profile == aws_iam_instance_profile.karpenter_node[0].name
+    error_message = "Karpenter is handed a profile that stands before the loss, holding the node role, so launching a node needs no IAM call"
+  }
 }
 
 run "controllers_are_bound_before_the_loss" {

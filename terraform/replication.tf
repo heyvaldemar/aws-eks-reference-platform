@@ -30,7 +30,11 @@ resource "aws_iam_role" "replication" {
 }
 
 # Read the source, write replicas to the one destination, and use each key only
-# through S3 and only for its own bucket. No read of the destination.
+# through S3 and only for its own bucket. No read of the destination: there is
+# no s3:GetObject on it. kms:Decrypt on the destination key is still needed,
+# because both buckets use a bucket key and S3 decrypts it to verify it before
+# encrypting a replica (S3 User Guide, "Replicating encrypted objects", on
+# bucket keys; its example policies leave this out).
 resource "aws_iam_role_policy" "replication" {
   count = local.replicate
   name  = "replicate-velero"
@@ -64,7 +68,7 @@ resource "aws_iam_role_policy" "replication" {
       },
       {
         Effect   = "Allow"
-        Action   = ["kms:Encrypt", "kms:GenerateDataKey"]
+        Action   = ["kms:Decrypt", "kms:Encrypt", "kms:GenerateDataKey"]
         Resource = var.second_region.data_kms_key_arn
         Condition = {
           StringEquals = { "kms:ViaService" = "s3.${var.second_region.region}.amazonaws.com" }

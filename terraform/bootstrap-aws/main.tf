@@ -235,7 +235,8 @@ locals {
       # statements above and ReadOnlyAccess do not allow. They come from
       # reading the provider (v6.75.0), not from a sweep seen to fail. Several
       # are named Put or Set because AWS has no separate permission to remove
-      # that setting, so each is held to what a run is named.
+      # that setting. IAM cannot limit such a right to removing, so each is held
+      # to what a run is named.
       {
         Sid    = "RemoveTheBackupBucketsSettings"
         Effect = "Allow"

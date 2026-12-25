@@ -1,8 +1,9 @@
 # The controllers' AWS permissions in region two, one role each, bound through
-# EKS Pod Identity. They stand before the loss, so the recovery makes no IAM
-# call (ADR 14). The same six controllers and the same statements as
-# terraform/pod_identity.tf, pointed at this region's resources; the policy
-# files are read from there.
+# EKS Pod Identity. They stand before the loss, like Karpenter's instance
+# profile (karpenter.tf), because IAM cannot be counted on then (ADR 14). That
+# nothing calls IAM at recovery is not shown: a mocked plan cannot show it.
+# The same six controllers and the same statements as terraform/pod_identity.tf,
+# pointed at this region's resources; the policy files are read from there.
 #
 # The try() calls give a placeholder while nothing exists: a local is
 # evaluated even when nothing uses it.
