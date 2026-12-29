@@ -6,5 +6,6 @@ kind: Kustomization
 namespace: object-store
 resources:
   - namespace.yaml
+  - networkpolicy.yaml
   - seaweedfs.yaml
   - bucket.yaml
