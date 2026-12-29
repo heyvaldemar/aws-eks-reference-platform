@@ -11,6 +11,10 @@ spec:
   backoffLimit: 10
   ttlSecondsAfterFinished: 3600
   template:
+    metadata:
+      labels:
+        # networkpolicy.yaml admits this pod by this label.
+        app.kubernetes.io/name: create-velero-bucket
     spec:
       restartPolicy: OnFailure
       automountServiceAccountToken: false
