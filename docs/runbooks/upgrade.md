@@ -28,7 +28,7 @@ The weekly freshness job (`scripts/check-freshness.py`) reports a pin that fell 
 
    Moving the AWS Load Balancer Controller also moves the digest in its row of `tests/static/plants.tsv`; a row left on the old digest is reported stale and fails Verification.
 
-4. Read the component's own upgrade notes for the versions in between. CRD changes and removed values are the usual breakage; `make check` catches a removed value only if the chart validates its values.
+4. Read the component's own upgrade notes for the versions in between. CRD changes and removed values are the usual breakage; `make check` catches a removed value only if the chart validates its values. If `advisories.json` holds a reading for the component, it was made for the old version: read the advisory again and move the reading's `version`, or drop the entry. Left as it is, the daily check reports the advisory again.
 5. Open a pull request. Verification and kind e2e must pass, including the upgrade job that installs the previous release and moves it to your commit.
 6. Cut the release as `CHANGELOG.md` describes, with an Upgrading section if anything in it needs a person.
 
