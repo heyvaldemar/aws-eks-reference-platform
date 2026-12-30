@@ -32,3 +32,6 @@
 "addons.tf"	"metrics-server     = { version = \"v0.9.0-eksbuild.13\" }"	"metrics-server     = { version = \"v0.9.0-eksbuild.12\" }"	"metrics-server held on another build than region one's"
 "variables.tf"	"default     = \"1.37\""	"default     = \"1.36\""	"the second region on another Kubernetes version"
 "karpenter.tf"	"resource \"aws_iam_instance_profile\" \"karpenter_node\" {\n  count = local.standing\n"	"resource \"aws_iam_instance_profile\" \"karpenter_node\" {\n  count = local.switched\n"	"Karpenter's instance profile made only at recovery, which needs IAM with region one lost"
+"karpenter.tf"	"        Condition = { ArnEquals = { \"aws:SourceArn\" = [for rule in aws_cloudwatch_event_rule.karpenter : \"arn:${local.partition}:events:${var.region}:${local.account_id}:rule/${rule.name}\"] } }\n"	""	"the interruption queue takes a message from any rule"
+"karpenter.tf"	"rule/${rule.name}\"] } }"	"rule/${rule.name}\" if !endswith(rule.name, \"-instance-state-change\")] } }"	"an EventBridge rule the interruption queue refuses"
+"karpenter.tf"	"Principal = { Service = \"events.amazonaws.com\" }"	"Principal = { Service = [\"events.amazonaws.com\", \"sqs.amazonaws.com\"] }"	"a second service may send to the interruption queue"

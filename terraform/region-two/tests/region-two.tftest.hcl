@@ -168,6 +168,18 @@ run "the_copy_of_the_backups_has_every_control_of_the_first" {
     error_message = "the interruption queue is encrypted"
   }
   assert {
+    condition = jsonencode([
+      for s in jsondecode(aws_sqs_queue_policy.karpenter_interruption[0].policy).Statement : s.Principal if s.Effect == "Allow"
+    ]) == jsonencode([{ Service = "events.amazonaws.com" }])
+    error_message = "something other than EventBridge may send to the interruption queue"
+  }
+  assert {
+    condition = toset(try(flatten([jsondecode(aws_sqs_queue_policy.karpenter_interruption[0].policy).Statement[0].Condition.ArnEquals["aws:SourceArn"]]), [])) == toset([
+      for r in aws_cloudwatch_event_rule.karpenter : "arn:aws:events:us-west-2:123456789012:rule/${r.name}"
+    ])
+    error_message = "the interruption queue does not take messages from exactly this cluster's EventBridge rules"
+  }
+  assert {
     condition     = one(aws_iam_instance_profile.karpenter_node[*].name) == "reference-platform-b-karpenter-node" && one(aws_iam_instance_profile.karpenter_node[*].role) == aws_iam_role.karpenter_node[0].name && output.karpenter_instance_profile == one(aws_iam_instance_profile.karpenter_node[*].name)
     error_message = "Karpenter is handed a profile that stands before the loss, holding the node role, so launching a node needs no IAM call"
   }

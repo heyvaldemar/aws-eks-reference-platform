@@ -16,7 +16,8 @@
 #   5. TLS: cert-manager answered a DNS-01 challenge in the zone (Pod
 #      Identity), and the network load balancer serves Let's Encrypt's
 #      certificate for demo.<domain>
-#   6. Karpenter: its NodePool and EC2NodeClass are Ready
+#   6. Karpenter: its NodePool and EC2NodeClass are Ready, and its
+#      interruption queue has received events
 #   7. backup: a Velero backup of the demo tenant completes and its objects
 #      are in the bucket (Pod Identity)
 #
@@ -125,12 +126,27 @@ if [ -n "$lb" ] && until_true 600 served; then pass "the load balancer serves $H
 fi
 
 # --- 6 -----------------------------------------------------------------------
-step "6. Karpenter: NodePool and EC2NodeClass Ready"
+step "6. Karpenter: NodePool and EC2NodeClass Ready, the interruption queue hears events"
 ready() { kubectl get "$1" -o jsonpath='{range .items[*]}{.metadata.name}={.status.conditions[?(@.type=="Ready")].status}{"\n"}{end}' 2>/dev/null; }
 for kind in nodepools.karpenter.sh ec2nodeclasses.karpenter.k8s.aws; do
   out="$(ready "$kind")"
   if [ -n "$out" ] && ! grep -qv '=True$' <<<"$out"; then pass "$kind: $(tr '\n' ' ' <<<"$out")"; else fail "$kind not Ready: ${out:-none}"; fi
 done
+# The queue's own count of what arrived. Only the cluster's EventBridge rules
+# may send to it (terraform/karpenter.tf), and every node that starts raises an
+# event, so a count above zero shows the queue's policy lets the rules in.
+# Karpenter's counters cannot show it: the system nodes start before Karpenter
+# does, and the queue keeps a message for 300 seconds.
+sent=""
+queue_heard() {
+  sent="$(aws cloudwatch get-metric-statistics --namespace AWS/SQS --metric-name NumberOfMessagesSent \
+    --dimensions "Name=QueueName,Value=$CLUSTER_NAME-karpenter" --statistics Sum --period 3600 \
+    --start-time "$(( $(date +%s) - 10800 ))" --end-time "$(date +%s)" \
+    --query 'sum(Datapoints[].Sum)' --output text 2>/dev/null)" || { sent=""; return 1; }
+  awk -v n="$sent" 'BEGIN { exit !(n + 0 > 0) }'
+}
+if until_true 900 queue_heard; then pass "the interruption queue received ${sent%.*} events"; else
+  fail "the interruption queue received no event in 15 minutes of asking (NumberOfMessagesSent: ${sent:-not readable})"; fi
 
 # --- 7 -----------------------------------------------------------------------
 step "7. backup: a Velero backup completes and lands in the bucket"
