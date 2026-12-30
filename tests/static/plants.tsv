@@ -36,3 +36,7 @@
 ".github/workflows/dependabot-automerge.yml"	"a person reads it; not merging\"; exit 0 ;;"	"a person reads it; not merging\" ;;"	"dependabot"	"an auto-merge that merges a human-review pull request when both gates are green"
 ".github/workflows/dependabot-automerge.yml"	"(head ref '$ref'); not merging\"; exit 0 ;;"	"(head ref '$ref'); not merging\" ;;"	"dependabot"	"an auto-merge that merges a pull request whose group it cannot tell"
 ".github/dependabot.yml"	"    cooldown:\n      default-days: 7\n    groups:\n      gomod:"	"    groups:\n      gomod:"	"dependabot"	"Go module updates proposed the day they are released"
+".github/workflows/eks-validation.yml"	"      - name: Mask the account number\n        env:"	"      - name: Start the day\n        env:"	"account-id"	"the run's first step no longer masks the account number"
+".github/workflows/eks-validation.yml"	"        run: python3 scripts/check-account-id.py verify evidence/\n"	"        run: true\n"	"account-id"	"the evidence uploaded without being checked for the account number"
+".github/workflows/eks-sweeper.yml"	"      - name: Mask the account number\n"	"      - name: Wait a moment\n"	"account-id"	"the sweeper's first step no longer masks the account number"
+"scripts/check-account-id.py"	"n = open(f, \"rb\").read().count(value) +"	"n = open(f, \"rb\").read().count(value[::-1]) +"	"account-id"	"a verify that cannot see the account number in a file"

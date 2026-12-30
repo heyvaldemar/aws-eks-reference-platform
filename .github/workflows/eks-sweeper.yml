@@ -34,6 +34,16 @@ jobs:
     env:
       TF_IN_AUTOMATION: "1"
     steps:
+      # First, before any step prints an env or a with: the role's ARN and the
+      # state bucket's name carry the account number, and a repository
+      # variable is not masked. The secret is.
+      - name: Mask the account number
+        env:
+          AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
+        run: |
+          [[ "$AWS_ACCOUNT_ID" =~ ^[0-9]{12}$ ]] || { echo "::error::the secret AWS_ACCOUNT_ID is not set to a twelve-digit number"; exit 1; }
+          echo "::add-mask::$AWS_ACCOUNT_ID"
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
