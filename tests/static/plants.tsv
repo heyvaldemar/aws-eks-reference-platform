@@ -35,3 +35,4 @@
 ".github/dependabot.yml"	"    cooldown:\n      default-days: 7\n"	""	"dependabot"	"Actions updates proposed the day they are released"
 ".github/workflows/dependabot-automerge.yml"	"a person reads it; not merging\"; exit 0 ;;"	"a person reads it; not merging\" ;;"	"dependabot"	"an auto-merge that merges a human-review pull request when both gates are green"
 ".github/workflows/dependabot-automerge.yml"	"(head ref '$ref'); not merging\"; exit 0 ;;"	"(head ref '$ref'); not merging\" ;;"	"dependabot"	"an auto-merge that merges a pull request whose group it cannot tell"
+".github/dependabot.yml"	"    cooldown:\n      default-days: 7\n    groups:\n      gomod:"	"    groups:\n      gomod:"	"dependabot"	"Go module updates proposed the day they are released"

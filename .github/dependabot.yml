@@ -42,6 +42,11 @@ updates:
     directory: /terraform
     schedule:
       interval: weekly
+    # Not held for a person, unlike the Actions above: a new provider version
+    # is exercised by the EKS run on AWS, in its own account, on Wednesdays. The
+    # week's wait is for a release that is withdrawn or found hostile.
+    cooldown:
+      default-days: 7
     groups:
       terraform:
         patterns: ["*"]
@@ -51,6 +56,8 @@ updates:
     directory: /.github
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       pip:
         patterns: ["*"]
@@ -60,6 +67,8 @@ updates:
     directory: /tools/kubectl-tenant
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       gomod:
         patterns: ["*"]

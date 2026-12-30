@@ -58,8 +58,9 @@ def static():
     bad = []
     cfg = yaml.safe_load(open(os.path.join(ROOT, ".github", "dependabot.yml"), encoding="utf-8"))
     entry = next(u for u in cfg["updates"] if u["package-ecosystem"] == "github-actions")
-    if (entry.get("cooldown") or {}).get("default-days", 0) < 7:
-        bad.append("dependabot.yml: the github-actions entry has no cooldown of at least 7 days")
+    for u in cfg["updates"]:
+        if (u.get("cooldown") or {}).get("default-days", 0) < 7:
+            bad.append("dependabot.yml: the %s entry has no cooldown of at least 7 days" % u["package-ecosystem"])
     groups = list(entry.get("groups") or {})
     if groups[:2] != [HELD, ROUTINE]:
         bad.append("dependabot.yml: the groups of github-actions must be %s then %s, in that order (the first takes what both could), found %s" % (HELD, ROUTINE, groups))
@@ -101,7 +102,7 @@ def merges(script, ref, gate="completed/success"):
     with tempfile.TemporaryDirectory() as d:
         gh = os.path.join(d, "gh")
         open(gh, "w").write(FAKE_GH)
-        os.chmod(gh, 0o755)
+        os.chmod(gh, 0o700)
         log = os.path.join(d, "log")
         open(log, "w").close()
         env = dict(os.environ, PATH=d + os.pathsep + os.environ["PATH"], REPO="o/r", SHA="abc",
