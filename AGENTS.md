@@ -4,7 +4,7 @@ Most of the code here is written by an AI agent, and the decisions and the verif
 
 ## What this repository claims
 
-Every row of the README's "What is proven, and how" table is a check that fails the build when the claim stops being true: `tests/e2e/run.sh` on kind, `scripts/validate.sh` and the Terraform tests (`terraform/tests/`, `terraform/bootstrap-aws/tests/`) in Verification, `scripts/check-freshness.py` weekly, `tests/e2e/hands-on.sh` for the guide, and `tests/eks/run.sh` on AWS. A claim with no check is not written. Proven on kind, proven against a mocked AWS provider and proven on a real AWS account are three different claims, and the text says which one it makes. It is a reference architecture, not a product, and nothing says otherwise: no wording that anyone runs it for real workloads, and no outside approval it does not hold (the fleet's conformance check refuses that wording).
+Every row of the README's "What is proven, and how" table is a check that fails the build when the claim stops being true: `tests/e2e/run.sh` on kind, `scripts/validate.sh` and the Terraform tests (`terraform/tests/`, `terraform/region-two/tests/`, `terraform/bootstrap-aws/tests/`) in Verification, `scripts/check-freshness.py` weekly, `tests/e2e/hands-on.sh` for the guide, and `tests/eks/run.sh` on AWS. A claim with no check is not written. Proven on kind, proven against a mocked AWS provider and proven on a real AWS account are three different claims, and the text says which one it makes. It is a reference architecture, not a product, and nothing says otherwise: no wording that anyone runs it for real workloads, and no outside approval it does not hold (the fleet's conformance check refuses that wording).
 
 `docs/threat-model.md`, `docs/well-architected.md` and `docs/engagement/success-plan.md` cite e2e steps by number. Renumbering or removing a step in `tests/e2e/run.sh` updates them in the same commit.
 
@@ -20,7 +20,7 @@ Every row of the README's "What is proven, and how" table is a check that fails 
 A new or changed check ships with the violation it exists for, where its kind of check keeps them:
 
 - static checks: a row in `tests/static/plants.tsv`;
-- Terraform: a row in `terraform/tests/plants.tsv` or `terraform/bootstrap-aws/tests/plants.tsv`, run by `terraform/tests/plant_violations.py`;
+- Terraform: a row in `terraform/tests/plants.tsv`, `terraform/region-two/tests/plants.tsv` or `terraform/bootstrap-aws/tests/plants.tsv`, run by `terraform/tests/plant_violations.py`; a resource added to the second region goes into its `tests/inventory.json` too;
 - admission: a manifest in `tests/e2e/plants/` whose `# expect:` line names what refuses it, while `compliant-pod.yaml` is still admitted;
 - Kyverno policies: an expected `fail` in the policy's test; SLO alerts: a case in `tests/slo/demo-slo.test.yaml`; `kubectl tenant check`: a case in `TestCheckFindsEachViolation`.
 
@@ -48,10 +48,10 @@ Everything is pinned, and each pin has its place:
 - charts: an exact `targetRevision` in `platform/appsets/<component>.yaml` (`scripts/check-argocd.py` refuses a range or a branch);
 - images: by digest, in `platform/values/<component>/images.yaml` for the charts and inline in `apps/`, `manifests/` and `tests/e2e/`; `scripts/check-images.py` fails on any rendered image without one;
 - the kind node image by digest in `kind/cluster.yaml`; CLI tools by version and sha256 in `tools.lock`; CI images in `ci-images.pins`; GitHub Actions by commit SHA (the SLSA generator by tag, which it requires);
-- Terraform providers in `terraform/.terraform.lock.hcl` and `terraform/bootstrap-aws/.terraform.lock.hcl`, read with `-lockfile=readonly`; CI's Python package by hash in `.github/requirements-ci.txt`; Go modules in `tools/kubectl-tenant/go.sum`;
-- EKS add-ons in `terraform/addons.tf`, at EKS's default except metrics-server, which is held on a named build with the reason beside it.
+- Terraform providers in `terraform/.terraform.lock.hcl`, `terraform/region-two/.terraform.lock.hcl` and `terraform/bootstrap-aws/.terraform.lock.hcl`, read with `-lockfile=readonly`; CI's Python package by hash in `.github/requirements-ci.txt`; Go modules in `tools/kubectl-tenant/go.sum`;
+- EKS add-ons in `terraform/addons.tf`, at EKS's default except metrics-server, which is held on a named build with the reason beside it, and on the same build in `terraform/region-two/addons.tf`.
 
-To move a chart, follow `docs/runbooks/upgrade.md`: render with `RENDER_CHART_DEFAULT_IMAGES=1` to see what the new chart pulls, and pin every image found by digest. The Kubernetes version moves in all its places at once: `KUBE_VERSION` in `scripts/validate.sh` and `scripts/render.py`, the node image in `kind/cluster.yaml`, `kubectl` in `tools.lock`, `kubernetes_version` in `terraform/variables.tf` and its assertion in `terraform/tests/posture.tftest.hcl`. Dependabot moves the Actions, the provider, the Python package and the Go modules; `scripts/check-freshness.py` reports every other pin weekly and changes nothing.
+To move a chart, follow `docs/runbooks/upgrade.md`: render with `RENDER_CHART_DEFAULT_IMAGES=1` to see what the new chart pulls, and pin every image found by digest. The Kubernetes version moves in all its places at once: `KUBE_VERSION` in `scripts/validate.sh` and `scripts/render.py`, the node image in `kind/cluster.yaml`, `kubectl` in `tools.lock`, `kubernetes_version` in `terraform/variables.tf` and `terraform/region-two/variables.tf`, and its assertion in `terraform/tests/posture.tftest.hcl`. Dependabot moves the Actions, the provider, the Python package and the Go modules; `scripts/check-freshness.py` reports every other pin weekly and changes nothing.
 
 A pin moved by hand waits until its upstream release, or the rebuild of its image, is three days old, and its checksum or digest is compared with the one its publisher lists before it is moved. In those three days the freshness check is red on that pin, and that is expected.
 

@@ -94,6 +94,16 @@ resource "aws_secretsmanager_secret" "demo_message" {
   # Deleted at once on destroy, so the next `make eks-up` can create the same
   # name instead of waiting out a recovery window.
   recovery_window_in_days = 0
+
+  # The copy a second region reads (ADR 14). It keeps the name, so nothing in
+  # that region may create demo/message itself.
+  dynamic "replica" {
+    for_each = var.second_region == null ? [] : [var.second_region]
+    content {
+      region     = replica.value.region
+      kms_key_id = replica.value.data_kms_key_arn
+    }
+  }
 }
 
 resource "aws_secretsmanager_secret_version" "demo_message" {
