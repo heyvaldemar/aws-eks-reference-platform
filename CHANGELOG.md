@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - Dependabot's hold on the GitHub Actions updates is lifted (`open-pull-requests-limit: 0` removed), and the README says the EKS run is run weekly: the scheduled runs of 23 December (51273608373) and 30 December (52706784720) passed 14 of 14 checks, two in a row. The failed scheduled runs of 25 November, 9 December and 16 December stay in the text. Updates of the Actions that neither the kind e2e nor Verification runs (the AWS role's action, Terraform, signing, scanning) go into a `human-review` group that the auto-merge never merges, so a person reads them; every release Dependabot watches (Actions, Terraform, pip, Go modules) waits seven days (`cooldown`) before it is proposed, and a new static check, `dependabot`, holds the group and the cooldowns to the workflows, with five planted violations (37 in all).
 
+### Fixed
+
+- The guide's test asks for the marker after a restore only once the gateway serves the restored route, and waits up to 60 seconds for it. Two of the last eight scheduled runs (27 December, 52094929277, and 29 November, 46260671269) failed exercise 3 on both checks with HTTP 404 and an empty body, asked within 0.4 s of the restore. That is what Envoy answers for a host it has no route for; why the route was not there yet was not reproduced in 16 restores (runs 52796195933 and 52799691369). The checks themselves are unchanged, and a restore that does not bring the route back fails and says so. The guide tells a reader who gets an empty answer to ask again.
+
 ## [1.3.6] - 2026-12-30
 
 ### Added
