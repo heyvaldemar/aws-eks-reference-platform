@@ -91,6 +91,17 @@ for arn in $lbs; do
 done
 report "load balancers of $CLUSTER" "${lb_left%$'\n'}"
 
+# The second region's Karpenter profile is Terraform's (ADR 14). IAM is global
+# and the Tagging API asked in that region does not list it, so it is asked for
+# by name. Region one has no profile under this name: there Karpenter names its
+# own. An answer other than "no such profile" counts as residue.
+if profile="$(aws iam get-instance-profile --instance-profile-name "$CLUSTER-karpenter-node" \
+     --query 'InstanceProfile.InstanceProfileName' --output text 2>&1)"; then
+  report "instance profile of $CLUSTER" "$profile"
+elif ! grep -q NoSuchEntity <<<"$profile"; then
+  report "instance profile of $CLUSTER" "IAM could not be asked about $CLUSTER-karpenter-node"
+fi
+
 if [ "$found" -eq 0 ]; then
   echo "nothing left from run $RUN_ID (cluster $CLUSTER)"
 fi

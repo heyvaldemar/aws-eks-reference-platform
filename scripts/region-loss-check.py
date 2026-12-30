@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""region-loss-check.py result DIR | complete MANIFEST LISTING | selftest
+"""region-loss-check.py result DIR | complete MANIFEST LISTING | copies SECRET HEAD | selftest
 
 Reads what the witness of a region-loss run recorded (ADR 14) and says how
 long the platform was gone, what data was lost, and whether the recording can
@@ -26,6 +26,14 @@ valid and a target is missed, 1 when it proves nothing. A missed target is a
 result to publish; an invalid run is not. `complete` exits 0 when every object
 of a backup's manifest is in region two's listing, else 1.
 
+`copies` is asked right after replication is turned on, before the run spends
+anything on the rest, since an apply ends green whether or not the copies work.
+SECRET is what `aws secretsmanager describe-secret` printed for demo/message,
+HEAD what `aws s3api head-object` printed for one object written to region
+one's bucket after replication was on. It exits 0 when the secret's replica is
+InSync and the object COMPLETED, else 1. Both take a while, so the run asks
+again until its deadline.
+
 The certificate is told apart by its serial number, not by its start date: a
 CA may set that earlier than the moment it issued the certificate.
 """
@@ -45,6 +53,7 @@ CLOCK_ERROR = timedelta(seconds=2)    # the Date header has whole seconds
 SILENT = 3                            # markers without an answer that prove the cut
 IN_A_ROW = 3                          # good answers that end the outage
 REGION_TWO = "two"
+SECOND_REGION = "us-west-2"
 
 
 def when(text):
@@ -58,6 +67,18 @@ def missing(manifest, listing):
     """The manifest's objects that the listing does not hold, byte count and version included."""
     have = {(o["key"], o["size"], o["version_id"]) for o in listing["objects"]}
     return [o["key"] for o in manifest["objects"] if (o["key"], o["size"], o["version_id"]) not in have]
+
+
+def copies(secret, head):
+    """Why the copies of a second region cannot be relied on yet; empty when they can."""
+    bad = []
+    states = [r.get("Status") for r in secret.get("ReplicationStatus", []) if r.get("Region") == SECOND_REGION]
+    if states != ["InSync"]:
+        bad.append(f"secret: its replica in {SECOND_REGION} is {states[0] if states else 'not there'}, not InSync")
+    state = head.get("ReplicationStatus")
+    if state != "COMPLETED":
+        bad.append(f"object: its replication is {state or 'not configured for it'}, not COMPLETED")
+    return bad
 
 
 def judge(run):
@@ -340,7 +361,25 @@ def selftest():
         assert judge(load(tmp)) == judge(good)
         assert complete_cmd(d / "manifests" / "b600.json", d / "listing.json") == 0
         assert complete_cmd(d / "manifests" / "b900.json", d / "listing.json") == 1
-    print(f"region-loss-check.py: {len(cases)} planted runs refused, the good one read as 1800 s and 400 s")
+    def secret(status, region=SECOND_REGION):
+        return {"Name": "demo/message", "ReplicationStatus": [{"Region": region, "Status": status}]}
+
+    copied = {"ReplicationStatus": "COMPLETED"}
+    assert not copies(secret("InSync"), copied), copies(secret("InSync"), copied)
+    broken = [
+        ("a secret replica that failed", secret("Failed"), copied, "secret: "),
+        ("a secret replica still on its way", secret("InProgress"), copied, "secret: "),
+        ("a secret with no replica", {"Name": "demo/message"}, copied, "secret: "),
+        ("a secret replicated to another region", secret("InSync", "eu-west-1"), copied, "secret: "),
+        ("an object still waiting", secret("InSync"), {"ReplicationStatus": "PENDING"}, "object: "),
+        ("an object S3 could not copy", secret("InSync"), {"ReplicationStatus": "FAILED"}, "object: "),
+        ("an object no rule covers", secret("InSync"), {}, "object: "),
+    ]
+    for name, described, head, reason in broken:
+        got = copies(described, head)
+        assert len(got) == 1 and got[0].startswith(reason), (name, got)
+        print(f"  refused: {name}")
+    print(f"region-loss-check.py: {len(cases)} planted runs and {len(broken)} states of the copies refused, the good run read as 1800 s and 400 s")
     return 0
 
 
@@ -354,6 +393,16 @@ def complete_cmd(manifest, listing):
     return 0
 
 
+def copies_cmd(secret, head):
+    described, stated = (json.loads(pathlib.Path(p).read_text(encoding="utf-8")) for p in (secret, head))
+    bad = copies(described, stated)
+    for line in bad:
+        print(f"NOT READY {line}")
+    if not bad:
+        print("copies: the secret's replica is InSync and the new object was copied")
+    return 1 if bad else 0
+
+
 def main(argv):
     if argv == ["selftest"]:
         return selftest()
@@ -361,6 +410,8 @@ def main(argv):
         return report(*judge(load(argv[1])))
     if len(argv) == 3 and argv[0] == "complete":
         return complete_cmd(argv[1], argv[2])
+    if len(argv) == 3 and argv[0] == "copies":
+        return copies_cmd(argv[1], argv[2])
     print(__doc__, file=sys.stderr)
     return 1
 
