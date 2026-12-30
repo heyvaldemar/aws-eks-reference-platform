@@ -46,9 +46,12 @@ resource "aws_sqs_queue_policy" "karpenter_interruption" {
       {
         Sid       = "EventBridgeSends"
         Effect    = "Allow"
-        Principal = { Service = ["events.amazonaws.com", "sqs.amazonaws.com"] }
+        Principal = { Service = "events.amazonaws.com" }
         Action    = "sqs:SendMessage"
         Resource  = aws_sqs_queue.karpenter_interruption.arn
+        # The rules below and no other. Built from each rule's name, which a
+        # plan knows, so the test can read it.
+        Condition = { ArnEquals = { "aws:SourceArn" = [for rule in aws_cloudwatch_event_rule.karpenter : "arn:${local.partition}:events:${var.region}:${local.account_id}:rule/${rule.name}"] } }
       },
       {
         Sid       = "DenyHTTP"
