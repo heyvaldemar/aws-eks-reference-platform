@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- External Secrets moves from 2.15.0 to 3.0.0 (chart and image by digest; the image's signature was checked with `cosign verify` against the project's release workflow, at the commit the `v3.0.0` tag names) for two advisories published on 28 December 2026 and fixed only there, [GHSA-wqhx-484h-p4r2](https://github.com/external-secrets/external-secrets/security/advisories/GHSA-wqhx-484h-p4r2) (high) and [GHSA-3hf5-r8qv-76j8](https://github.com/external-secrets/external-secrets/security/advisories/GHSA-3hf5-r8qv-76j8) (medium), both listed as known and open with 1.3.6. It is a major version. Of what its [migration guide](https://external-secrets.io/latest/guides/migration-3.0/) lists, one thing changes something here: `external-secrets-edit`, the role that adds to `edit` and `admin`, can no longer write a `SecretStore`, a `ClusterSecretStore` or a generator, which now takes `external-secrets-platform-admin`, bound to nobody by the chart. Argo CD writes the platform's as the application controller, and a tenant's account may write only an `ExternalSecret`, as before. `v1beta1` is gone; every release of the platform installed chart 2.12.0 or newer and wrote `v1`. The webhook pod now waits 10 seconds before it stops.
+
 ## [1.3.6] - 2026-12-30
 
 ### Added
