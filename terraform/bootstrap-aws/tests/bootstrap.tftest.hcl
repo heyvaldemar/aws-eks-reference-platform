@@ -290,7 +290,7 @@ run "two_regions_and_no_third" {
       aws_s3_bucket_public_access_block.state_second[0].ignore_public_acls &&
       aws_s3_bucket_public_access_block.state_second[0].restrict_public_buckets &&
       aws_s3_bucket_ownership_controls.state_second[0].rule[0].object_ownership == "BucketOwnerEnforced" &&
-      jsondecode(aws_s3_bucket_policy.state_second[0].policy).Statement[0].Condition.Bool["aws:SecureTransport"] == "false"
+      try(jsondecode(aws_s3_bucket_policy.state_second[0].policy).Statement[0].Condition.Bool["aws:SecureTransport"], "") == "false"
     )
     error_message = "the second state bucket is versioned, private and reached over TLS only, like the first"
   }

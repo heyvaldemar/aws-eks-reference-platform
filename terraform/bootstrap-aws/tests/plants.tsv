@@ -10,7 +10,7 @@
 "main.tf"	"    status = \"Enabled\"\n  }\n}\n\nresource \"aws_s3_bucket_server_side_encryption_configuration\""	"    status = \"Suspended\"\n  }\n}\n\nresource \"aws_s3_bucket_server_side_encryption_configuration\""	"unversioned state"
 "variables.tf"	"var.kill_switch_usd > 0 && var.kill_switch_usd <= 50"	"var.kill_switch_usd > 0"	"a kill-switch with no ceiling"
 "main.tf"	"include_credit = false"	"include_credit = true"	"a budget that counts credits, so an account on credits never reaches a threshold"
-"variables.tf"	"replace(var.subject_repository, \"/@[0-9]+/\", \"\") == var.repository"	"true"	"a trust subject free to name another repository"
+"variables.tf"	"replace(var.subject_repository, \"/@[0-9]+/\", \"\") == var.repository"	"var.subject_repository != \"\""	"a trust subject free to name another repository"
 "main.tf"	"NotAction = [\"iam:Get*\", \"iam:List*\"]"	"NotAction = [\"iam:Get*\", \"iam:List*\", \"iam:Update*\"]"	"a guardrail that lets a run update the bootstrap's own roles"
 "main.tf"	"role == \"create\" ? values(var.also_create) : []"	"values(var.also_create)"	"a delete-only role another repository may assume too"
 "main.tf"	"[var.region, var.second_region]"	"[var.region, var.second_region, \"eu-west-1\"]"	"a third region allowed"
