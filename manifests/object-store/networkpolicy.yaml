@@ -1,10 +1,11 @@
-# SeaweedFS listens on every address and on more ports than anything here uses,
-# and at 4.48 its S3 Tables, Iceberg and Lance APIs admit a caller whose
-# authentication failed (GHSA-25hp-4mw7-9c75, which names no fixed version). So
-# only the two clients this platform has may reach it, each on the ports it
-# dials: Velero on S3, and the Job that creates the bucket on the gRPC ports of
-# the master and the filer, which is what `weed shell` uses. Everything else is
-# refused, and tests/e2e/run.sh step 5 shows it.
+# SeaweedFS listens on every address and on more ports than anything here
+# uses. Its master and filer take calls with no credentials, which is how the
+# Job creates the bucket, and its S3 Tables, Iceberg and Lance APIs have had a
+# published authentication bypass (GHSA-25hp-4mw7-9c75). So only the two
+# clients this platform has may reach it, each on the ports it dials: Velero on
+# S3, and the Job on the gRPC ports of the master and the filer, which is what
+# `weed shell` uses. Everything else is refused, and tests/e2e/run.sh step 5
+# shows it.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
