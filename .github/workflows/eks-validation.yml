@@ -270,13 +270,19 @@ jobs:
       contents: read
       id-token: write
     steps:
-      # First, as in the job above.
+      # First, as in the job above, but a missing secret does not stop the
+      # teardown: what the run made in AWS costs money until it is gone.
       - name: Mask the account number
+        id: mask
         env:
           AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
         run: |
-          [[ "$AWS_ACCOUNT_ID" =~ ^[0-9]{12}$ ]] || { echo "::error::the secret AWS_ACCOUNT_ID is not set to a twelve-digit number"; exit 1; }
-          echo "::add-mask::$AWS_ACCOUNT_ID"
+          if [[ "$AWS_ACCOUNT_ID" =~ ^[0-9]{12}$ ]]; then
+            echo "::add-mask::$AWS_ACCOUNT_ID"
+          else
+            echo "::error::the secret AWS_ACCOUNT_ID is not set to a twelve-digit number; the job goes on so that it cleans up, and fails at its last step"
+            echo "bad=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -364,14 +370,14 @@ jobs:
         run: python3 scripts/aws-cost-report.py "$CLUSTER_NAME" "${STARTED:-$(date +%s)}" "$(date +%s)" || true
 
       - name: Remove the account number from the cost
-        if: always()
+        if: always() && steps.mask.outputs.bad != 'true'
         env:
           AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
         run: python3 scripts/check-account-id.py scrub "${{ runner.temp }}/e2e-results.json"
 
       - name: Check the cost for the account number
         id: verify_cost
-        if: always()
+        if: always() && steps.mask.outputs.bad != 'true'
         env:
           AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
         run: python3 scripts/check-account-id.py verify "${{ runner.temp }}/e2e-results.json"
@@ -384,3 +390,11 @@ jobs:
           path: ${{ runner.temp }}/e2e-results.json
           if-no-files-found: ignore
           retention-days: 30
+
+      # Last, so that cleaning up never waits on the mask: a job that went on
+      # without the number masked says why here and is red.
+      - name: Fail if the account number could not be masked
+        if: always() && steps.mask.outputs.bad == 'true'
+        run: |
+          echo "::error::the secret AWS_ACCOUNT_ID was missing or not twelve digits, so this job ran without masking the account number; set the secret"
+          exit 1

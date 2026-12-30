@@ -34,6 +34,7 @@ MASK_STEP = "Mask the account number"
 ASSUME = "aws-actions/configure-aws-credentials"
 UPLOAD = "actions/upload-artifact"
 WORKFLOWS = ("eks-validation.yml", "eks-sweeper.yml")
+STRICT = {("eks-validation.yml", "up")}
 
 
 def account():
@@ -129,10 +130,25 @@ def static():
             where = "%s job %s" % (name, job_id)
             first = steps[0]
             env = first.get("env") or {}
+            run = first.get("run") or ""
             if first.get("name") != MASK_STEP:
                 bad.append("%s: the first step is not '%s'" % (where, MASK_STEP))
-            elif env.get("AWS_ACCOUNT_ID") != "${{ secrets.AWS_ACCOUNT_ID }}" or "::add-mask::" not in (first.get("run") or ""):
+            elif env.get("AWS_ACCOUNT_ID") != "${{ secrets.AWS_ACCOUNT_ID }}" or "::add-mask::" not in run:
                 bad.append("%s: the first step does not mask AWS_ACCOUNT_ID from the secret" % where)
+            elif (name, job_id) in STRICT:
+                # Nothing exists yet: refusing before the apply costs nothing.
+                if "exit 1" not in run:
+                    bad.append("%s: a missing secret must stop this job before anything is applied" % where)
+            else:
+                # The teardown and the sweeper are the net under the runs: a
+                # missing secret must not stop them, or what a run made in AWS
+                # lives on at the maintainer's cost. They go on and are red at
+                # the end, with the reason.
+                last = steps[-1]
+                if "exit 1" in run or first.get("id") != "mask":
+                    bad.append("%s: a missing secret must not stop this job's first step (it cleans up); it sets an output and the last step fails the job" % where)
+                if "always()" not in str(last.get("if")) or "steps.mask.outputs.bad" not in str(last.get("if")) or "exit 1" not in (last.get("run") or ""):
+                    bad.append("%s: the last step must run always(), on steps.mask.outputs.bad, and fail the job" % where)
             for i, s in enumerate(steps):
                 if uses_of(s) != UPLOAD:
                     continue

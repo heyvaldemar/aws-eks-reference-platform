@@ -40,3 +40,6 @@
 ".github/workflows/eks-validation.yml"	"        run: python3 scripts/check-account-id.py verify evidence/\n"	"        run: true\n"	"account-id"	"the evidence uploaded without being checked for the account number"
 ".github/workflows/eks-sweeper.yml"	"      - name: Mask the account number\n"	"      - name: Wait a moment\n"	"account-id"	"the sweeper's first step no longer masks the account number"
 "scripts/check-account-id.py"	"n = open(f, \"rb\").read().count(value) +"	"n = open(f, \"rb\").read().count(value[::-1]) +"	"account-id"	"a verify that cannot see the account number in a file"
+".github/workflows/eks-sweeper.yml"	"            echo \"bad=true\" >> \"$GITHUB_OUTPUT\"\n"	"            exit 1\n"	"account-id"	"the sweeper's mask step stops the job again when the secret is missing, so nothing is swept"
+".github/workflows/eks-validation.yml"	"        if: always() && steps.mask.outputs.bad == 'true'\n"	"        if: false\n"	"account-id"	"a teardown that goes on without the secret and is not red at the end"
+".github/workflows/eks-validation.yml"	"twelve-digit number\"; exit 1; }"	"twelve-digit number\"; }"	"account-id"	"the run's first step lets the apply start without the secret"
