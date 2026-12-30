@@ -19,6 +19,10 @@ All notable changes to this project are documented here. The format follows [Kee
 - `terraform/bootstrap-aws` refuses a `region` other than us-east-1 (ADR 14 names the two regions). It accepted any region before.
 - The AWS configuration's EC2NodeClass takes `spec.instanceProfile` from a cluster whose `karpenter_node_role` annotation is `none`, and `spec.role` as before from every other; region one's render is unchanged.
 
+### Fixed
+
+- The guide's test asks for the marker after a restore only once the gateway serves the restored route, and waits up to 60 seconds for it. Two of the last eight scheduled runs (27 December, 52094929277, and 29 November, 46260671269) failed exercise 3 on both checks with HTTP 404 and an empty body, asked within 0.4 s of the restore. That is what Envoy answers for a host it has no route for; why the route was not there yet was not reproduced in 16 restores (runs 52796195933 and 52799691369). The checks themselves are unchanged, and a restore that does not bring the route back fails and says so: seen on a branch whose two restores left the `HTTPRoute` out (run 52809460183). The guide tells a reader who gets an empty answer to ask again.
+
 ## [1.3.6] - 2026-12-30
 
 ### Added
