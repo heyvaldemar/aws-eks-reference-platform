@@ -16,10 +16,11 @@
 #   5. TLS: cert-manager answered a DNS-01 challenge in the zone (Pod
 #      Identity), and the network load balancer serves Let's Encrypt's
 #      certificate for demo.<domain>
-#   6. Karpenter: its NodePool and EC2NodeClass are Ready, and its
-#      interruption queue has received events
+#   6. Karpenter: its NodePool and EC2NodeClass are Ready
 #   7. backup: a Velero backup of the demo tenant completes and its objects
 #      are in the bucket (Pod Identity)
+#   8. interruptions: since this run created it, Karpenter's queue has received
+#      at least one event (asked last)
 #
 # Needs kubectl, aws, openssl and python3. Env: DOMAIN, ZONE_ID, CLUSTER_NAME,
 # VELERO_BUCKET. Writes a summary to $GITHUB_STEP_SUMMARY when it is set.
@@ -126,27 +127,12 @@ if [ -n "$lb" ] && until_true 600 served; then pass "the load balancer serves $H
 fi
 
 # --- 6 -----------------------------------------------------------------------
-step "6. Karpenter: NodePool and EC2NodeClass Ready, the interruption queue hears events"
+step "6. Karpenter: NodePool and EC2NodeClass Ready"
 ready() { kubectl get "$1" -o jsonpath='{range .items[*]}{.metadata.name}={.status.conditions[?(@.type=="Ready")].status}{"\n"}{end}' 2>/dev/null; }
 for kind in nodepools.karpenter.sh ec2nodeclasses.karpenter.k8s.aws; do
   out="$(ready "$kind")"
   if [ -n "$out" ] && ! grep -qv '=True$' <<<"$out"; then pass "$kind: $(tr '\n' ' ' <<<"$out")"; else fail "$kind not Ready: ${out:-none}"; fi
 done
-# The queue's own count of what arrived. Only the cluster's EventBridge rules
-# may send to it (terraform/karpenter.tf), and every node that starts raises an
-# event, so a count above zero shows the queue's policy lets the rules in.
-# Karpenter's counters cannot show it: the system nodes start before Karpenter
-# does, and the queue keeps a message for 300 seconds.
-sent=""
-queue_heard() {
-  sent="$(aws cloudwatch get-metric-statistics --namespace AWS/SQS --metric-name NumberOfMessagesSent \
-    --dimensions "Name=QueueName,Value=$CLUSTER_NAME-karpenter" --statistics Sum --period 3600 \
-    --start-time "$(( $(date +%s) - 10800 ))" --end-time "$(date +%s)" \
-    --query 'sum(Datapoints[].Sum)' --output text 2>/dev/null)" || { sent=""; return 1; }
-  awk -v n="$sent" 'BEGIN { exit !(n + 0 > 0) }'
-}
-if until_true 900 queue_heard; then pass "the interruption queue received ${sent%.*} events"; else
-  fail "the interruption queue received no event in 15 minutes of asking (NumberOfMessagesSent: ${sent:-not readable})"; fi
 
 # --- 7 -----------------------------------------------------------------------
 step "7. backup: a Velero backup completes and lands in the bucket"
@@ -173,6 +159,41 @@ if [ "$phase" = Completed ]; then
     fail "backup $backup says Completed but nothing named for it is in the run's Velero bucket"; fi
 else
   fail "backup $backup ended ${phase:-without a phase}: $(kubectl -n velero get backup "$backup" -o jsonpath='{.status}' 2>&1 | head -c 300)"
+fi
+
+# --- 8 -----------------------------------------------------------------------
+# Asked last, so the events of the nodes' start have had the whole run to reach
+# CloudWatch.
+step "8. interruptions: the queue has heard from EventBridge"
+# The queue's own count of what arrived, from the moment this run created it.
+# Only the cluster's EventBridge rules may send to it (terraform/karpenter.tf)
+# and a node that starts raises an instance-state-change event, so a count above
+# zero shows the queue's policy lets that rule in. Karpenter's counters cannot
+# show it: the system nodes start before Karpenter does, and the queue keeps a
+# message for 300 seconds. "No data" and "no message" are different findings:
+# CloudWatch can be behind for a queue that has just become active.
+queue="$CLUSTER_NAME-karpenter"
+url="$(aws sqs get-queue-url --queue-name "$queue" --query QueueUrl --output text 2>/dev/null)"
+created="$(aws sqs get-queue-attributes --queue-url "$url" --attribute-names CreatedTimestamp \
+  --query Attributes.CreatedTimestamp --output text 2>/dev/null)"
+points="" sent=""
+queue_heard() {
+  read -r points sent < <(aws cloudwatch get-metric-statistics --namespace AWS/SQS --metric-name NumberOfMessagesSent \
+    --dimensions "Name=QueueName,Value=$queue" --statistics Sum --period 3600 \
+    --start-time "$created" --end-time "$(date +%s)" \
+    --query '[length(Datapoints), sum(Datapoints[].Sum)]' --output text 2>/dev/null)
+  awk -v n="$sent" 'BEGIN { exit !(n + 0 > 0) }'
+}
+if [ -z "$created" ]; then
+  fail "the interruption queue's creation time could not be read, so its messages were not counted"
+elif until_true 300 queue_heard; then
+  pass "the interruption queue received ${sent%.*} events since this run created it"
+elif [ -z "$points" ]; then
+  fail "the count of the interruption queue's messages could not be read"
+elif [ "$points" = 0 ]; then
+  fail "CloudWatch has no data for the interruption queue yet, so nothing is shown either way"
+else
+  fail "the interruption queue received no message since this run created it: its policy does not let the rules in"
 fi
 
 # A copy the status workflow reads (scripts/status.py), when one is asked for.
