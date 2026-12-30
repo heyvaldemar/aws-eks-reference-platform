@@ -5,7 +5,8 @@
 # The expected set is what scripts/render.py would generate for the cluster
 # (its _applications.yaml), plus the root Application; an Application that
 # never appears counts as not ready, so a broken ApplicationSet cannot pass
-# by generating nothing.
+# by generating nothing. When the whole platform is waited for (Velero is in
+# the expected set), it ends by restarting Velero's server; see velero_relist.
 #
 # It stops early when the root Application has not read the repository for
 # ROOT_GRACE seconds (sync status Unknown: Argo CD could not fetch or render
@@ -31,6 +32,22 @@ conditions() {   # conditions <app>...: what Argo CD says about each
     python3 "$(dirname "$0")/pending-resources.py" "$app" 2>/dev/null | sed "s/^/  $app /" >&2 || true
   done
 }
+# Velero lists the cluster's API kinds when its server starts and every five
+# minutes after (velero-io/velero#3471). It starts here while other components
+# are still installing their CRDs, and a backup taken before its next listing
+# leaves those kinds out and still says Completed: the demo's HTTPRoute, so the
+# restored site answered 404. With everything up, it is restarted once.
+velero_relist() {
+  local old
+  old="$(kubectl -n velero get pod -l name=velero -o name)"
+  echo "restarting Velero's server, so that it lists the API kinds installed since it started"
+  kubectl -n velero rollout restart deployment/velero
+  kubectl -n velero rollout status deployment/velero --timeout=300s
+  # The old server must be gone, or it may still take the first backup.
+  # shellcheck disable=SC2086  # one name per word
+  kubectl -n velero wait --for=delete $old --timeout=120s
+}
+
 while :; do
   status="$(kubectl -n argocd get applications.argoproj.io \
     -o jsonpath='{range .items[*]}{.metadata.name} {.status.sync.status} {.status.health.status}{"\n"}{end}' 2>/dev/null || true)"
@@ -45,6 +62,8 @@ while :; do
   if [ -z "${pending//[[:space:]]/}" ]; then
     echo "all Applications Synced and Healthy:"
     while IFS= read -r l; do echo "  $l"; done <<<"$status"
+    # Only a caller that waits for the whole platform expects "velero".
+    case " $EXPECTED " in *" velero "*) velero_relist ;; esac
     exit 0
   fi
   if grep -q '^platform Unknown ' <<<"$status" && [ "$(( $(date +%s) - start ))" -ge "$ROOT_GRACE" ]; then
