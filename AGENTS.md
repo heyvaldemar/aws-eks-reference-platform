@@ -20,7 +20,7 @@ Every row of the README's "What is proven, and how" table is a check that fails 
 A new or changed check ships with the violation it exists for, where its kind of check keeps them:
 
 - static checks: a row in `tests/static/plants.tsv`;
-- Terraform: a row in `terraform/tests/plants.tsv`, `terraform/region-two/tests/plants.tsv` or `terraform/bootstrap-aws/tests/plants.tsv`, run by `terraform/tests/plant_violations.py`; a resource added to the second region goes into its `tests/inventory.json` too;
+- Terraform: a row in `terraform/tests/plants.tsv`, `terraform/region-two/tests/plants.tsv` or `terraform/bootstrap-aws/tests/plants.tsv`, run by `terraform/tests/plant_violations.py`; a resource added to the second region goes into its `tests/inventory.json` too. A plant is caught only when a test reaches a verdict against it; a run that stops with an error instead fails the job, unless the plant's fifth field names the error it is meant to stop with;
 - admission: a manifest in `tests/e2e/plants/` whose `# expect:` line names what refuses it, while `compliant-pod.yaml` is still admitted;
 - Kyverno policies: an expected `fail` in the policy's test; SLO alerts: a case in `tests/slo/demo-slo.test.yaml`; `kubectl tenant check`: a case in `TestCheckFindsEachViolation`.
 

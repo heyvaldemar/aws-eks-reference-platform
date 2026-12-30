@@ -105,10 +105,11 @@ def differences(want, got):
 
 
 def check(base, rel, providers=None):
-    """(ok, report) for the configuration in base/rel."""
+    """(ok, report) for the configuration in base/rel. ok is None when terraform
+    did not finish, so nothing was compared."""
     r = terraform(base, rel, ["test", "-json", "-verbose", "-filter=tests/inventory.tftest.hcl"], providers)
     if r.returncode != 0:
-        return False, diagnostics(r.stdout) + r.stderr[-3000:]
+        return None, diagnostics(r.stdout) + r.stderr[-3000:]
     lines = differences(expected(os.path.join(base, rel)), planned(r.stdout))
     return not lines, "\n".join(lines)
 
