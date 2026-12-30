@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- Dependabot's hold on the GitHub Actions updates is lifted (`open-pull-requests-limit: 0` removed), and the README says the EKS run is run weekly: the scheduled runs of 23 December (51273608373) and 30 December (52706784720) passed 14 of 14 checks, two in a row. The failed scheduled runs of 25 November, 9 December and 16 December stay in the text.
+
 ## [1.3.6] - 2026-12-30
 
 ### Added

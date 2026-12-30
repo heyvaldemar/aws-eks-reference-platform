@@ -11,12 +11,6 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    # HELD UNTIL THE SCHEDULED EKS RUN OF 25 NOVEMBER 2026 HAS ENDED. The EKS
-    # workflow's aws-actions/configure-aws-credentials runs nowhere but on AWS,
-    # and that run is the second scheduled pass in a row the site's "weekly"
-    # waits for: it carries only what kind or the Terraform test has already
-    # seen. Remove this line then. Security updates are not held by it.
-    open-pull-requests-limit: 0
     groups:
       github-actions:
         patterns: ["*"]
