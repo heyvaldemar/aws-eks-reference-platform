@@ -335,6 +335,14 @@ run "names_fit_the_longest_cluster_name" {
 run "metrics_server_on_a_build_without_the_openapi_regression" {
   command = plan
 
+  # With no version in the configuration EKS picks one, which a plan cannot
+  # know. A stand-in lets the assertion answer instead of stopping the run.
+  override_resource {
+    target          = aws_eks_addon.after_nodes
+    override_during = plan
+    values          = { addon_version = "the-default-eks-picks" }
+  }
+
   assert {
     condition     = aws_eks_addon.after_nodes["metrics-server"].addon_version == "v0.9.0-eksbuild.13"
     error_message = "metrics-server must stay on v0.9.0-eksbuild.13, the build with the kube-openapi fix, not the default"
@@ -385,7 +393,7 @@ run "copies_for_a_second_region" {
     error_message = "Replication Time Control and its metrics are on"
   }
   assert {
-    condition     = one(aws_secretsmanager_secret.demo_message.replica).region == "us-west-2" && one(aws_secretsmanager_secret.demo_message.replica).kms_key_id == "arn:aws:kms:us-west-2:123456789012:key/11111111-1111-1111-1111-111111111111"
+    condition     = [for r in aws_secretsmanager_secret.demo_message.replica : [r.region, r.kms_key_id]] == [["us-west-2", "arn:aws:kms:us-west-2:123456789012:key/11111111-1111-1111-1111-111111111111"]]
     error_message = "the secret has a replica in the second region under its key"
   }
   assert {
