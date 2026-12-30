@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.3.6] - 2026-12-30
+
 ### Added
 
 - ADR 14, accepted and not built: how the platform would come back in a second region after losing the first, how the recovery time and the lost data would be measured, and which planted faults the check must catch. `docs/region-loss-run.md` prices the first run and lists the steps to it. No Terraform, workflow or chart changes, and no claim about a second region: the README's limitation stands.
@@ -234,7 +236,8 @@ The EKS path, applied to a real AWS account for the first time. Run [38695231460
 - Runbooks for upgrade, rollback, restore and incident, and a hands-on guide whose three exercises run as written every week.
 - Thirteen decision records, each ending with how the choice would be explained to a customer; a threat model with the check behind every control; a Well-Architected review with the evidence and the gaps.
 
-[Unreleased]: https://github.com/heyvaldemar/aws-eks-reference-platform/compare/v1.3.5...HEAD
+[Unreleased]: https://github.com/heyvaldemar/aws-eks-reference-platform/compare/v1.3.6...HEAD
+[1.3.6]: https://github.com/heyvaldemar/aws-eks-reference-platform/compare/v1.3.5...v1.3.6
 [1.3.5]: https://github.com/heyvaldemar/aws-eks-reference-platform/compare/v1.3.4...v1.3.5
 [1.3.4]: https://github.com/heyvaldemar/aws-eks-reference-platform/compare/v1.3.3...v1.3.4
 [1.3.3]: https://github.com/heyvaldemar/aws-eks-reference-platform/compare/v1.3.2...v1.3.3
