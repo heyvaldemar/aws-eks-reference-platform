@@ -168,7 +168,7 @@ run "the_copy_of_the_backups_has_every_control_of_the_first" {
     error_message = "the interruption queue is encrypted"
   }
   assert {
-    condition     = aws_iam_instance_profile.karpenter_node[0].name == "reference-platform-b-karpenter-node" && aws_iam_instance_profile.karpenter_node[0].role == aws_iam_role.karpenter_node[0].name && output.karpenter_instance_profile == aws_iam_instance_profile.karpenter_node[0].name
+    condition     = one(aws_iam_instance_profile.karpenter_node[*].name) == "reference-platform-b-karpenter-node" && one(aws_iam_instance_profile.karpenter_node[*].role) == aws_iam_role.karpenter_node[0].name && output.karpenter_instance_profile == one(aws_iam_instance_profile.karpenter_node[*].name)
     error_message = "Karpenter is handed a profile that stands before the loss, holding the node role, so launching a node needs no IAM call"
   }
 }
