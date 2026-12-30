@@ -19,6 +19,11 @@ All notable changes to this project are documented here. The format follows [Kee
 - `terraform/bootstrap-aws` refuses a `region` other than us-east-1 (ADR 14 names the two regions). It accepted any region before.
 - The AWS configuration's EC2NodeClass takes `spec.instanceProfile` from a cluster whose `karpenter_node_role` annotation is `none`, and `spec.role` as before from every other; region one's render is unchanged.
 
+### Fixed
+
+- A planted violation in Terraform is counted as caught only when a test reaches a verdict against it: an assertion that failed, or an expected failure that did not happen. Until now any non-zero exit of `terraform test` counted, so a configuration that could not be read, a provider that did not start or a container that failed read as a catch, and the job passed. `terraform/tests/plant_violations.py` now reads `terraform test -json`, reports such a run as stopped before a verdict and fails, and first shows itself a copy that cannot be read.
+
+
 ## [1.3.6] - 2026-12-30
 
 ### Added
