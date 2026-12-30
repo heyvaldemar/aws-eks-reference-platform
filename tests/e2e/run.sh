@@ -15,7 +15,8 @@
 #      admits the compliant control, and keeps refusing them with Kyverno's
 #      admission controller scaled to zero (the policies are compiled into
 #      native ValidatingAdmissionPolicies); Argo CD then brings Kyverno back
-#   5. connections the network policies do not allow are refused
+#   5. connections the network policies do not allow are refused, and the
+#      object store takes none from a pod that is not one of its two clients
 #   5b. a second tenant (apps/team-b, made from apps/_template) is served on
 #      its own hostname, gets its own default-deny, and cannot read secrets
 #      through the store the platform reserves for another tenant; its Argo
@@ -258,6 +259,58 @@ if try demo statefulset/backend "https://github.com"; then
   fail "the backend reached the internet"
 else
   pass "the backend cannot reach the internet"
+fi
+
+# The object store (manifests/object-store) is Velero's and nothing else's.
+# The probe dials the pod itself, on the ports SeaweedFS opens whether they are
+# used or not: S3, Iceberg, Lance, filer, master and volume. Step 7's backup
+# and restore are the proof that Velero still gets in.
+store_ip="$(kubectl -n object-store get pod -l app.kubernetes.io/name=seaweedfs -o jsonpath='{.items[0].status.podIP}')"
+store_ports="8333 8181 9101 8888 9333 8080"
+reached() {  # the ports of the object store the probe pod can connect to
+  local port open=""
+  for port in $store_ports; do
+    kubectl -n e2e-probe exec probe -- podcli check tcp "$store_ip:$port" --timeout=3s --retry=0 >/dev/null 2>&1 &&
+      open="$open $port"
+  done
+  echo "${open# }"
+}
+open="$(reached)"
+if [ -n "$store_ip" ] && [ -z "$open" ]; then
+  pass "a pod in another namespace cannot reach the object store on any of $store_ports"
+else
+  fail "a pod in another namespace reached the object store (pod ${store_ip:-not found}) on: ${open:-nothing}"
+fi
+# The control: with a second policy that lets the probe in, the same calls go
+# through on every port, so each one was listening and the refusal was the
+# policy's. Without it a closed port would read as refused.
+kubectl apply -f - >/dev/null <<EOF
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: e2e-admit-the-probe
+  namespace: object-store
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: seaweedfs
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: e2e-probe
+EOF
+for _ in $(seq 1 10); do
+  open="$(reached)"
+  [ "$open" = "$store_ports" ] && break
+  sleep 3
+done
+kubectl -n object-store delete networkpolicy e2e-admit-the-probe >/dev/null
+if [ "$open" = "$store_ports" ]; then
+  pass "control: once a policy admits it, the same pod reaches the object store on every one of those ports"
+else
+  fail "control: with a policy admitting it the probe reached only '${open}', so the refusal above proves nothing"
 fi
 
 step "5b. tenants: onboarding from the template, and isolation between tenants"
