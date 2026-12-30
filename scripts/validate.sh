@@ -25,11 +25,22 @@
 #   argocd-health Argo CD's health verdicts on tests/static/argocd-health, in
 #                 the pinned Argo CD image with the rendered argocd-cm
 #                 (check-argocd-health.py)
+#   dependabot    every GitHub Action neither gate runs is in the human-review
+#                 group, which the auto-merge never merges, and the auto-merge
+#                 refuses a pull request whose group it cannot tell
+#                 (check-dependabot.py, against a stand-in for gh)
 #   policy-tests  every policy has a test that shows it a violation
 #   kyverno       the policy tests themselves (kyverno test)
+#   account-id    the EKS workflows mask the AWS account number in their first
+#                 step, and scrub and check what they upload for it
+#                 (check-account-id.py; a log mask does not reach a file)
 #   promtool      every PrometheusRule is valid PromQL, and the SLO alerts
 #                 pass their unit tests (tests/slo): a burn pages, a normal
 #                 error rate does not
+#   second-region the second region's EKS cluster gets the same platform, and
+#                 its EC2NodeClass names Terraform's instance profile, not a
+#                 role; region one's still names the role
+#                 (check-second-region.py, renders both)
 #
 # With no arguments every check runs, render first. A named check reuses
 # out/ if it is there. Exit status is the number of checks that failed.
@@ -121,7 +132,13 @@ check_argocd() { python3 scripts/check-argocd.py "${ENVS[@]/#/out/}"; }
 
 check_argocd_health() { python3 scripts/check-argocd-health.py "${ENVS[@]/#/out/}"; }
 
+check_dependabot() { python3 scripts/check-dependabot.py; }
+
+check_account_id() { python3 scripts/check-account-id.py; }
+
 check_policy_tests() { python3 scripts/check-policy-tests.py; }
+
+check_second_region() { python3 scripts/check-second-region.py; }
 
 check_kyverno() { kyverno test policies/tests; }
 
@@ -157,7 +174,7 @@ PY
   promtool test rules tests/slo/*.test.yaml
 }
 
-all=(render images platforms render-drift webhooks kubeconform kube-linter pluto argocd argocd-health policy-tests kyverno promtool)
+all=(render images platforms render-drift webhooks kubeconform kube-linter pluto argocd argocd-health dependabot account-id policy-tests kyverno promtool second-region)
 selected=("$@")
 [ ${#selected[@]} -eq 0 ] && selected=("${all[@]}")
 if [ ! -d out/kind ] && [[ " ${selected[*]} " != *" render "* ]]; then
