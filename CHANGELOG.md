@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- Dependabot's hold on the GitHub Actions updates is lifted (`open-pull-requests-limit: 0` removed), and the README says the EKS run is run weekly: the scheduled runs of 23 December (51273608373) and 30 December (52706784720) passed 14 of 14 checks, two in a row. The failed scheduled runs of 25 November, 9 December and 16 December stay in the text. Updates of the Actions that neither the kind e2e nor Verification runs (the AWS role's action, Terraform, signing, scanning) go into a `human-review` group that the auto-merge never merges, so a person reads them; every release Dependabot watches (Actions, Terraform, pip, Go modules) waits seven days (`cooldown`) before it is proposed, and a new static check, `dependabot`, holds the group and the cooldowns to the workflows, with five planted violations (37 in all).
+
 ## [1.3.6] - 2026-12-30
 
 ### Added
