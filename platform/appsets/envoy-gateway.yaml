@@ -33,7 +33,7 @@ spec:
       sources:
         - repoURL: docker.io/envoyproxy
           chart: gateway-helm
-          targetRevision: v1.10.0
+          targetRevision: v1.10.1
           helm:
             releaseName: envoy-gateway
             ignoreMissingValueFiles: true
