@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- SeaweedFS, on kind, moves from 4.48 to 4.59 (image by digest, the one Docker Hub lists for the tag). Of the seven advisories 1.3.6 named, one was still open in 4.48: [GHSA-5vhw-52xr-8x4j](https://github.com/seaweedfs/seaweedfs/security/advisories/GHSA-5vhw-52xr-8x4j) (medium, fixed by `62d4f9152a`, in 4.59). It needs a role to assume and an OIDC provider, and the platform configures neither. 1.3.6 said of [GHSA-25hp-4mw7-9c75](https://github.com/seaweedfs/seaweedfs/security/advisories/GHSA-25hp-4mw7-9c75) (critical) that the flaw was still in the server. That was wrong: the advisory names no fixed version, but its fix, `0ca1c1982` of 18 September 2026, is part of the 4.48 tag, where the three APIs answer a failed authentication with an error. The same holds for the fixes of [GHSA-p983-2j86-34vj](https://github.com/seaweedfs/seaweedfs/security/advisories/GHSA-p983-2j86-34vj) (`f40687b34e`), [GHSA-whp2-qr7v-7cf3](https://github.com/seaweedfs/seaweedfs/security/advisories/GHSA-whp2-qr7v-7cf3) (`23adeb37e2`) and [GHSA-gj67-56w2-rfr3](https://github.com/seaweedfs/seaweedfs/security/advisories/GHSA-gj67-56w2-rfr3) (`7129e1178e`), which 1.3.6 also counted as open, and for [GHSA-f27v-hgj3-g9xg](https://github.com/seaweedfs/seaweedfs/security/advisories/GHSA-f27v-hgj3-g9xg): 4.48 already answers a refused `GetTableBucket` as it answers a missing bucket, and 4.59 does the same for lists and tags (`8c3d8fcea0`). This was read in the upstream history and code, not tried against a server. [GHSA-m3m8-mrgq-hf9h](https://github.com/seaweedfs/seaweedfs/security/advisories/GHSA-m3m8-mrgq-hf9h) is about `weed admin`, which the platform does not run. The NetworkPolicy of 1.3.6 stays.
+
 ## [1.3.6] - 2026-12-30
 
 ### Added
