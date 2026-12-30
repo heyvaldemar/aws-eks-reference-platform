@@ -64,6 +64,19 @@ jobs:
             echo "no open Dependabot pull request at $SHA — nothing to do"
             exit 0
           fi
+          # Which group the pull request is from, by its branch. The updates
+          # of the GitHub Actions that neither gate runs (the human-review
+          # group in .github/dependabot.yml: the AWS role's action, Terraform,
+          # signing, scanning) are read by a person, and so is any Actions
+          # pull request whose group cannot be told: it is not merged, and
+          # the log says why. Other ecosystems are not touched by this.
+          ref="$(gh api "repos/$REPO/pulls/$pr" --jq .head.ref)" || ref=""
+          case "$ref" in
+            dependabot/github_actions/github-actions-*) ;;
+            dependabot/github_actions/*) echo "#$pr is $ref, not the routine github-actions group: a person reads it; not merging"; exit 0 ;;
+            dependabot/*) ;;
+            *) echo "cannot tell which group #$pr is from (head ref '$ref'); not merging"; exit 0 ;;
+          esac
           # Both gates, whichever of them started this run. A gate still
           # running has no conclusion yet; when it completes, it starts this
           # job again and that run decides.
