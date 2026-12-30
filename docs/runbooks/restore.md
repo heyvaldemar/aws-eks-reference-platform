@@ -22,6 +22,20 @@ Velero backs up the demo tenant every night at 03:00 UTC (`schedules.daily-tenan
 
    A backup with no PodVolumeBackup for a volume did not copy that volume. Read [the hostPath note](#volumes-velero-skips) before trusting it.
 
+   Then see which objects it holds, under `Resource List`:
+
+   ```bash
+   kubectl -n velero exec "$(kubectl -n velero get pod -l name=velero -o name)" -c velero -- \
+     /velero backup describe <name> --details
+   ```
+
+   A backup can say `Completed` and still lack whole kinds. Velero lists the cluster's API kinds when its server starts and every five minutes after ([velero-io/velero#3471](https://github.com/velero-io/velero/issues/3471)), so a kind installed in between is left out. That is how this platform's restore came back without its `HTTPRoute`, and the site answered 404: Velero had started while other components were still installing their CRDs. `scripts/wait-for-platform.sh`, which `make up` ends with, now restarts it once everything is up. After installing something with its own CRDs later, do the same before a backup you mean to keep:
+
+   ```bash
+   kubectl -n velero rollout restart deployment/velero
+   kubectl -n velero rollout status deployment/velero
+   ```
+
 3. **Remove what is there**, if anything is.
 
    ```bash
