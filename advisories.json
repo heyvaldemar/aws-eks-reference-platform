@@ -143,7 +143,9 @@
     "GHSA-q62c-r9v2-cf64": {"version": "1.20.0", "updated_at": "2026-10-21T15:40:27Z", "why": "the range names a commit; Kyverno's 1.19.2 notes give kyverno#17937 and #17938 as the fix, and #17938 on main (d84e174) is in v1.20.0"},
     "GHSA-8hxm-mxr2-qf9h": {"version": "0.167.0", "updated_at": "2026-06-08T20:41:36Z", "why": "the range is of the Prometheus module, fixed in 0.311.3; collector-contrib v0.167.0 builds with github.com/prometheus/prometheus v0.316.0 (receiver/prometheusreceiver/go.mod)"},
     "GHSA-25hp-4mw7-9c75": {"version": "4.59", "updated_at": "2026-11-09T19:51:19Z", "why": "no fixed version in the advisory; the fix, 0ca1c1982 (seaweedfs#11381), is in the 4.48 tag and so in 4.59"},
-    "GHSA-p983-2j86-34vj": {"version": "4.59", "updated_at": "2026-11-09T19:51:10Z", "why": "no fixed version in the advisory; the fix, f40687b34e (seaweedfs#11383), is in the 4.48 tag and so in 4.59"},
+    "GHSA-5vhw-52xr-8x4j": {"version": "4.59", "updated_at": "2026-11-09T19:53:13Z", "why": "no fixed version in the advisory; the fix, 62d4f9152a (seaweedfs#11513), is in 4.59 and was not in 4.48"},
+    "GHSA-f27v-hgj3-g9xg": {"version": "4.59", "updated_at": "2026-11-09T19:50:53Z", "why": "no fixed version in the advisory; since 4.48 a refused GetTableBucket answers as a missing bucket does, and 4.59 has 8c3d8fcea0 (seaweedfs#11905) for lists and tags"},
+    "GHSA-p983-2j86-34vj": {"version": "4.59", "updated_at": "2026-11-09T19:51:10Z", "why": "no fixed version in the advisory; the fix, f40687b34e (seaweedfs#11383), is in the 4.48 tag and so in 4.59; the bearer use of a session token that the advisory also names is refused too (weed/s3api/s3_iam_middleware.go)"},
     "GHSA-whp2-qr7v-7cf3": {"version": "4.59", "updated_at": "2026-11-09T19:46:08Z", "why": "no fixed version in the advisory; the fix, 23adeb37e2 (seaweedfs#11096), is in the 4.48 tag and so in 4.59"},
     "GHSA-m3m8-mrgq-hf9h": {"version": "4.59", "updated_at": "2026-11-09T19:47:17Z", "why": "about the `weed admin` server, which this platform does not run: manifests/object-store/seaweedfs.yaml starts `weed server`"}
   }
