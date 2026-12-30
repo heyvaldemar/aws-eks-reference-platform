@@ -4,11 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- A daily check of each pinned project's own security advisories (`scripts/check-advisories.py`, `advisories.json`, `.github/workflows/advisories.yml`). It fails when a critical or high advisory names a pinned version, and when it could not ask. The freshness check says a pin is behind, not that it is dangerous, and GitHub's global advisory database can trail the projects: on 29 December 2026 it still listed nothing for Argo CD v3.6.4, two weeks after Argo CD had published two critical advisories for it. kubectl, the kind node image and the rate limit service are not watched. Verification runs the check's own selftest; the check itself has not yet run on its schedule.
+
 ## [1.3.6] - 2026-12-30
 
 ### Added
 
-- A daily check of each pinned project's own security advisories (`scripts/check-advisories.py`, `advisories.json`, `.github/workflows/advisories.yml`). It fails when a critical or high advisory names a pinned version, and when it could not ask. The freshness check says a pin is behind, not that it is dangerous, and GitHub's global advisory database can trail the projects: on 29 December 2026 it still listed nothing for Argo CD v3.6.4, two weeks after Argo CD had published two critical advisories for it. kubectl, the kind node image and the rate limit service are not watched. Verification runs the check's own selftest; the check itself has not yet run on its schedule.
 - ADR 14, accepted and not built: how the platform would come back in a second region after losing the first, how the recovery time and the lost data would be measured, and which planted faults the check must catch. `docs/region-loss-run.md` prices the first run and lists the steps to it. No Terraform, workflow or chart changes, and no claim about a second region: the README's limitation stands.
 - `scripts/region-loss-check.py`, the first step of ADR 14's plan: it reads what a region-loss run recorded and gives the recovery time and the lost data, or refuses the recording. Its self-test, in the verification workflow, reads a recording worked out by hand and refuses 32 planted ones, each for its own reason; among them replication switched off, a marker lost from the middle and an old copy restored. No run exists yet.
 
