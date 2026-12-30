@@ -11,7 +11,29 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # A week's wait after a release before it is proposed, so a release that
+    # is withdrawn or found hostile is gone before it reaches a pull request.
+    cooldown:
+      default-days: 7
+    # TWO GROUPS, and the first one listed takes a dependency both could take.
+    # human-review: every action that neither gate (kind-e2e.yml,
+    # verification.yml) runs, so nothing but the EKS run, a release or a scan
+    # ever exercises it, and some of them hold the AWS role's credentials.
+    # dependabot-automerge.yml does not merge it: a person reads that pull
+    # request. github-actions is the rest, which the gates do run.
+    # scripts/check-dependabot.py holds this list to the workflows: an action
+    # that neither gate runs and no pattern here names fails Verification.
     groups:
+      human-review:
+        patterns:
+          - "aws-actions/*"
+          - "hashicorp/setup-terraform"
+          - "sigstore/*"
+          - "slsa-framework/*"
+          - "actions/download-artifact"
+          - "ossf/scorecard-action"
+          - "github/codeql-action"
+          - "github/codeql-action/*"
       github-actions:
         patterns: ["*"]
     commit-message:

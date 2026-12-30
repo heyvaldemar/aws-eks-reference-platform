@@ -25,6 +25,10 @@
 #   argocd-health Argo CD's health verdicts on tests/static/argocd-health, in
 #                 the pinned Argo CD image with the rendered argocd-cm
 #                 (check-argocd-health.py)
+#   dependabot    every GitHub Action neither gate runs is in the human-review
+#                 group, which the auto-merge never merges, and the auto-merge
+#                 refuses a pull request whose group it cannot tell
+#                 (check-dependabot.py, against a stand-in for gh)
 #   policy-tests  every policy has a test that shows it a violation
 #   kyverno       the policy tests themselves (kyverno test)
 #   promtool      every PrometheusRule is valid PromQL, and the SLO alerts
@@ -121,6 +125,8 @@ check_argocd() { python3 scripts/check-argocd.py "${ENVS[@]/#/out/}"; }
 
 check_argocd_health() { python3 scripts/check-argocd-health.py "${ENVS[@]/#/out/}"; }
 
+check_dependabot() { python3 scripts/check-dependabot.py; }
+
 check_policy_tests() { python3 scripts/check-policy-tests.py; }
 
 check_kyverno() { kyverno test policies/tests; }
@@ -157,7 +163,7 @@ PY
   promtool test rules tests/slo/*.test.yaml
 }
 
-all=(render images platforms render-drift webhooks kubeconform kube-linter pluto argocd argocd-health policy-tests kyverno promtool)
+all=(render images platforms render-drift webhooks kubeconform kube-linter pluto argocd argocd-health dependabot policy-tests kyverno promtool)
 selected=("$@")
 [ ${#selected[@]} -eq 0 ] && selected=("${all[@]}")
 if [ ! -d out/kind ] && [[ " ${selected[*]} " != *" render "* ]]; then
