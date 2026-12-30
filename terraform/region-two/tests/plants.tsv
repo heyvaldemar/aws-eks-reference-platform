@@ -3,7 +3,7 @@
 "nodes.tf"	"desired_size = var.recovery ? var.system_node_count : 0"	"desired_size = var.recovery ? var.system_node_count : 1"	"a node group standing above zero"
 "nodes.tf"	"min_size     = var.recovery ? var.system_node_count : 0"	"min_size     = var.recovery ? var.system_node_count : 1"	"a node group that cannot go to zero"
 "network.tf"	"count  = local.switched\n  domain = \"vpc\""	"count  = local.standing\n  domain = \"vpc\""	"an Elastic IP paid for while standing"
-"network.tf"	"count         = local.switched\n  allocation_id = aws_eip.nat[0].id"	"count         = local.standing\n  allocation_id = \"eipalloc-00000000000000000\"""a NAT gateway paid for while standing"
+"network.tf"	"count         = local.switched\n  allocation_id = aws_eip.nat[0].id"	"count         = local.standing\n  allocation_id = \"eipalloc-00000000000000000\""	"a NAT gateway paid for while standing"
 "addons.tf"	"if var.recovery }"	"if var.second_region_enabled }"	"add-ons that need nodes installed while there are none"
 "storage.tf"	"resource \"aws_s3_bucket_lifecycle_configuration\" \"velero\" {\n  count  = local.standing"	"resource \"aws_s3_bucket_lifecycle_configuration\" \"velero\" {\n  count  = 0"	"a resource of the designed set left out"
 "karpenter.tf"	"resource \"aws_sqs_queue\" \"karpenter_interruption\" {\n"	"resource \"aws_sqs_queue\" \"uninvited\" {\n  name = \"uninvited\"\n}\n\nresource \"aws_sqs_queue\" \"karpenter_interruption\" {\n"	"a resource the design does not have, created even while off"
