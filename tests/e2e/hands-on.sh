@@ -173,6 +173,22 @@ EOF
   kubectl -n velero get restore "$1" -o jsonpath='{.status.phase}'
 }
 marker() { MARKER_CODE="$(code "https://demo.platform.test:8443/store/$hash")"; cat "$WORK/body"; }
+# A restore that has just said Completed may not be served yet: while the
+# gateway has no route for the host, Envoy answers 404 with an empty body,
+# which says nothing about the data. The scheduled runs of 29 November and
+# 27 December asked within 0.4 s of the restore and got that. The wait is for
+# the route only; what the answer has to say is checked after it.
+route_back() {  # route_back <which restore>: up to 60 s for an answer that is not 404
+  local status="" started=$SECONDS
+  until status="$(code "https://demo.platform.test:8443/store/$hash")"; [ "$status" != 404 ] && [ "$status" != 000 ]; do
+    if [ $(( SECONDS - started )) -ge 60 ]; then
+      fail "$1 did not bring the route back: /store still answers HTTP $status after 60s"
+      return 1
+    fi
+    sleep 1
+  done
+  [ $(( SECONDS - started )) -lt 1 ] || printf '  note  %s: the route answered after %ss\n' "$1" $(( SECONDS - started ))
+}
 # The earlier exercises restarted the demo. A pod still shutting down when a
 # backup starts is a volume Velero cannot copy, so the guide waits first.
 kubectl -n demo rollout status deployment/frontend --timeout=300s >/dev/null
@@ -195,6 +211,7 @@ kubectl delete namespace demo --wait=true --timeout=300s >/dev/null
 kubectl wait --for=delete "pv/$pv" --timeout=180s >/dev/null 2>&1 && pass "the volume $pv is gone with the namespace" \
   || fail "the volume $pv outlived its namespace"
 [ "$(restore "from-bad-$RUN" "$bad")" = Completed ] && pass "the restore from the bad backup says Completed" || fail "the bad restore did not complete"
+route_back "the restore from the bad backup"
 marker >/dev/null; got="$(cat "$WORK/body")"
 # "Gone" has to be the backend saying so, not a request that never arrived.
 # podinfo reports an error with HTTP 200 and the real code in the body:
@@ -205,6 +222,7 @@ gone="$(python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("code")
   || fail "the data-is-gone check got HTTP ${MARKER_CODE:-none} '${got:0:200}', not the backend's reading file failed"
 kubectl delete namespace demo --wait=true --timeout=300s >/dev/null
 [ "$(restore "from-good-$RUN" "$good")" = Completed ] && pass "the restore from the good backup Completed" || fail "the good restore did not complete"
+route_back "the restore from the good backup"
 marker >/dev/null; got="$(cat "$WORK/body")"
 [ "$got" = "written before the incident" ] && pass "and the marker is back" \
   || fail "the good restore did not bring the marker back: HTTP ${MARKER_CODE:-none} '${got:0:200}'"
