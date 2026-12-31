@@ -36,3 +36,6 @@
 "variables.tf"	"var.region == \"us-east-1\" && "	""	"a copy accepted from a first region that is not us-east-1"
 "variables.tf"	"[3] == var.second_region.region, false)"	"[3] != \"\", false)"	"a copy key outside the second region accepted"
 "replication.tf"	"Action   = [\"kms:Decrypt\", \"kms:Encrypt\", \"kms:GenerateDataKey\"]"	"Action   = [\"kms:Encrypt\", \"kms:GenerateDataKey\"]"	"no kms:Decrypt on the second region's key, so bucket-key replicas fail"
+"karpenter.tf"	"        Condition = { ArnEquals = { \"aws:SourceArn\" = [for rule in aws_cloudwatch_event_rule.karpenter : \"arn:${local.partition}:events:${var.region}:${local.account_id}:rule/${rule.name}\"] } }\n"	""	"the interruption queue takes a message from any rule"
+"karpenter.tf"	"rule/${rule.name}\"] } }"	"rule/${rule.name}\" if !endswith(rule.name, \"-instance-state-change\")] } }"	"an EventBridge rule the interruption queue refuses"
+"karpenter.tf"	"Principal = { Service = \"events.amazonaws.com\" }"	"Principal = { Service = [\"events.amazonaws.com\", \"sqs.amazonaws.com\"] }"	"a second service may send to the interruption queue"

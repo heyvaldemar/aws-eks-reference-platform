@@ -208,6 +208,18 @@ run "backups" {
     condition     = aws_sqs_queue.karpenter_interruption.sqs_managed_sse_enabled
     error_message = "the interruption queue is encrypted"
   }
+  assert {
+    condition = jsonencode([
+      for s in jsondecode(aws_sqs_queue_policy.karpenter_interruption.policy).Statement : s.Principal if s.Effect == "Allow"
+    ]) == jsonencode([{ Service = "events.amazonaws.com" }])
+    error_message = "something other than EventBridge may send to the interruption queue"
+  }
+  assert {
+    condition = toset(try(flatten([jsondecode(aws_sqs_queue_policy.karpenter_interruption.policy).Statement[0].Condition.ArnEquals["aws:SourceArn"]]), [])) == toset([
+      for r in aws_cloudwatch_event_rule.karpenter : "arn:aws:events:us-east-1:123456789012:rule/${r.name}"
+    ])
+    error_message = "the interruption queue does not take messages from exactly this cluster's EventBridge rules"
+  }
 }
 
 run "refuses_an_api_open_to_the_internet" {
