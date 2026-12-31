@@ -1,0 +1,37 @@
+name: Advisories
+
+# Whether a pinned version is named by a critical or high security advisory of
+# the project that ships it (scripts/check-advisories.py, advisories.json).
+# Daily: an advisory does not wait for the weekly freshness run, and a scanner's
+# database can list it weeks after the project publishes it. A red run is the
+# report. Move the pin (docs/runbooks/upgrade.md), or read the advisory and
+# record the reading in advisories.json.
+on:
+  schedule:
+    - cron: "37 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: advisories-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  advisories:
+    name: No pin is named by a serious advisory
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read each project's own advisories
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/check-advisories.py selftest
+          python3 scripts/check-advisories.py

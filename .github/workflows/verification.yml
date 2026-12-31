@@ -64,6 +64,11 @@ jobs:
       - name: The region-loss checker, shown each recording it must refuse
         run: python3 scripts/region-loss-check.py selftest
 
+      # The real run is daily (advisories.yml); here the check is only shown
+      # the answers it must refuse.
+      - name: The advisory check, shown the answers it must refuse
+        run: python3 scripts/check-advisories.py selftest
+
   kubectl-tenant:
     name: kubectl-tenant, and that it makes the tenant made by hand
     runs-on: ubuntu-latest

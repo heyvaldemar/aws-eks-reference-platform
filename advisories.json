@@ -1,0 +1,153 @@
+{
+  "watch": {
+    "argo-cd": {
+      "repository": "argoproj/argo-cd",
+      "version": {"file": "platform/values/argo-cd/images.yaml", "pattern": "tag: v([0-9]+\\.[0-9]+\\.[0-9]+)@"},
+      "packages": ["github.com/argoproj/argo-cd/v3"],
+      "expect": ["GHSA-9h6w-j7w4-jr52", "GHSA-32j2-vqvw-hj3m"]
+    },
+    "redis": {
+      "repository": "redis/redis",
+      "version": {"file": "platform/values/argo-cd/images.yaml", "pattern": "tag: ([0-9]+\\.[0-9]+\\.[0-9]+)-alpine@"},
+      "packages": ["redis-server", "redis", "Redis"],
+      "expect": ["GHSA-hgj8-vff2-7cjf"]
+    },
+    "aws-load-balancer-controller": {
+      "repository": "kubernetes-sigs/aws-load-balancer-controller",
+      "version": {"file": "platform/values/aws-load-balancer-controller/images.yaml", "pattern": "tag: v([0-9]+\\.[0-9]+\\.[0-9]+)@"},
+      "expect": ["GHSA-rjfv-pjvx-mjgv"]
+    },
+    "cert-manager": {
+      "repository": "cert-manager/cert-manager",
+      "version": {"file": "platform/appsets/cert-manager.yaml", "pattern": "targetRevision: v([0-9]+\\.[0-9]+\\.[0-9]+)"},
+      "packages": ["github.com/cert-manager/cert-manager"],
+      "expect": ["GHSA-r4pg-vg54-wxx4"]
+    },
+    "envoy-gateway": {
+      "repository": "envoyproxy/gateway",
+      "version": {"file": "platform/values/envoy-gateway/images.yaml", "pattern": "envoyproxy/gateway:v([0-9]+\\.[0-9]+\\.[0-9]+)@"},
+      "packages": ["github.com/envoyproxy/gateway", "Gateway"],
+      "expect": ["GHSA-j777-63hf-hx76"]
+    },
+    "envoy": {
+      "repository": "envoyproxy/envoy",
+      "version": {"file": "platform/values/envoy-gateway/images.yaml", "pattern": "envoyproxy/envoy:distroless-v([0-9]+\\.[0-9]+\\.[0-9]+)@"},
+      "packages": ["Envoy", "envoy", "Envoy Proxy", "github.com/envoyproxy/envoy"],
+      "expect": ["GHSA-x74r-f4mw-c32h"]
+    },
+    "external-dns": {
+      "repository": "kubernetes-sigs/external-dns",
+      "version": {"file": "platform/values/external-dns/images.yaml", "pattern": "tag: v([0-9]+\\.[0-9]+\\.[0-9]+)@"},
+      "publishes_none": true
+    },
+    "external-secrets": {
+      "repository": "external-secrets/external-secrets",
+      "version": {"file": "platform/values/external-secrets/images.yaml", "pattern": "tag: v([0-9]+\\.[0-9]+\\.[0-9]+)@"},
+      "packages": ["github.com/external-secrets/external-secrets", "external-secrets"],
+      "expect": ["GHSA-qwgc-rr35-h4x9"]
+    },
+    "karpenter": {
+      "repository": "aws/karpenter-provider-aws",
+      "version": {"file": "platform/appsets/karpenter.yaml", "pattern": "targetRevision: ([0-9]+\\.[0-9]+\\.[0-9]+)"},
+      "publishes_none": true
+    },
+    "prometheus-operator": {
+      "repository": "prometheus-operator/prometheus-operator",
+      "version": {"file": "platform/values/kube-prometheus-stack/images.yaml", "pattern": "prometheus-operator/prometheus-(?:operator|config-reloader)\\s+tag: v([0-9]+\\.[0-9]+\\.[0-9]+)"},
+      "publishes_none": true
+    },
+    "prometheus": {
+      "repository": "prometheus/prometheus",
+      "version": {"file": "platform/values/kube-prometheus-stack/images.yaml", "pattern": "prometheus/prometheus\\s+tag: v([0-9]+\\.[0-9]+\\.[0-9]+)-distroless"},
+      "packages": ["Prometheus", "prometheus"],
+      "expect": ["GHSA-vx57-7f4q-fpc7"]
+    },
+    "alertmanager": {
+      "repository": "prometheus/alertmanager",
+      "version": {"file": "platform/values/kube-prometheus-stack/images.yaml", "pattern": "prometheus/alertmanager\\s+tag: v([0-9]+\\.[0-9]+\\.[0-9]+)"},
+      "packages": ["github.com/prometheus/alertmanager"],
+      "expect": ["GHSA-v86x-5fm3-5p7j"]
+    },
+    "thanos": {
+      "repository": "thanos-io/thanos",
+      "version": {"file": "platform/values/kube-prometheus-stack/images.yaml", "pattern": "thanos/thanos\\s+tag: v([0-9]+\\.[0-9]+\\.[0-9]+)"},
+      "publishes_none": true
+    },
+    "grafana": {
+      "repository": "grafana/grafana",
+      "version": {"file": "platform/values/kube-prometheus-stack/images.yaml", "pattern": "grafana/grafana\\s+tag: ([0-9]+\\.[0-9]+\\.[0-9]+)-distroless"},
+      "packages": ["github.com/grafana/grafana"],
+      "expect": ["GHSA-69j6-29vr-p3j9"]
+    },
+    "k8s-sidecar": {
+      "repository": "kiwigrid/k8s-sidecar",
+      "version": {"file": "platform/values/kube-prometheus-stack/images.yaml", "pattern": "kiwigrid/k8s-sidecar\\s+tag: ([0-9]+\\.[0-9]+\\.[0-9]+)"},
+      "expect": ["GHSA-7f29-272p-jhjh"]
+    },
+    "kube-state-metrics": {
+      "repository": "kubernetes/kube-state-metrics",
+      "version": {"file": "platform/values/kube-prometheus-stack/images.yaml", "pattern": "kube-state-metrics/kube-state-metrics\\s+tag: v([0-9]+\\.[0-9]+\\.[0-9]+)"},
+      "publishes_none": true
+    },
+    "kube-webhook-certgen": {
+      "repository": "jkroepke/kube-webhook-certgen",
+      "version": {"file": "platform/values/kube-prometheus-stack/images.yaml", "pattern": "jkroepke/kube-webhook-certgen\\s+tag: ([0-9]+\\.[0-9]+\\.[0-9]+)"},
+      "publishes_none": true
+    },
+    "kyverno": {
+      "repository": "kyverno/kyverno",
+      "version": {"file": "platform/values/kyverno/images.yaml", "pattern": "tag: v([0-9]+\\.[0-9]+\\.[0-9]+)@"},
+      "packages": ["github.com/kyverno/kyverno", "kyverno", "Kyverno"],
+      "expect": ["GHSA-m3cq-xcx9-3gvm"]
+    },
+    "otel-collector-contrib": {
+      "repository": "open-telemetry/opentelemetry-collector-contrib",
+      "version": {"file": "platform/values/opentelemetry-collector/images.yaml", "pattern": "tag: ([0-9]+\\.[0-9]+\\.[0-9]+)"},
+      "expect": ["GHSA-rfxf-mf63-cpqv"]
+    },
+    "seaweedfs": {
+      "repository": "seaweedfs/seaweedfs",
+      "version": {"file": "manifests/object-store/seaweedfs.yaml", "pattern": "chrislusf/seaweedfs:([0-9]+\\.[0-9]+)@"},
+      "two_part_releases": true,
+      "expect": ["GHSA-w62w-66v9-vvgv"]
+    },
+    "podinfo": {
+      "repository": "stefanprodan/podinfo",
+      "version": {"file": "apps/demo/base/frontend.yaml", "pattern": "stefanprodan/podinfo:([0-9]+\\.[0-9]+\\.[0-9]+)@"},
+      "publishes_none": true
+    },
+    "velero": {
+      "repository": "velero-io/velero",
+      "version": {"file": "platform/values/velero/images.yaml", "pattern": "velero/velero(?::v|\\s+tag: v)([0-9]+\\.[0-9]+\\.[0-9]+)(?=@|\\s)"},
+      "expect": ["GHSA-72xg-3mcq-52v4"]
+    },
+    "velero-plugin-for-aws": {
+      "repository": "velero-io/velero-plugin-for-aws",
+      "version": {"file": "platform/values/velero/images.yaml", "pattern": "velero-plugin-for-aws:v([0-9]+\\.[0-9]+\\.[0-9]+)@"},
+      "publishes_none": true
+    }
+  },
+  "reviewed": {
+    "GHSA-c8h9-259x-jff4": {"version": "8.6.4", "updated_at": "2026-05-05T13:59:17Z", "why": "no fixed version in the advisory; the Redis 8.6.3 release notes name CVE-2026-25243 as fixed, before the pinned 8.6.4"},
+    "GHSA-93m2-935m-8rj3": {"version": "8.6.4", "updated_at": "2026-05-05T13:58:30Z", "why": "no fixed version in the advisory; the Redis 8.6.3 release notes name CVE-2026-23479 as fixed, before the pinned 8.6.4"},
+    "GHSA-m8fj-85cg-7vhp": {"version": "8.6.4", "updated_at": "2025-10-03T07:22:44Z", "why": "no fixed version in the advisory; the Redis 8.2.2 and 8.0.4 release notes (3 October 2025) name CVE-2025-46817 as fixed, before the 8.6 line"},
+    "GHSA-rp2m-q4j6-gr43": {"version": "8.6.4", "updated_at": "2025-07-06T17:23:14Z", "why": "no fixed version in the advisory; the Redis 8.0.3 and 8.2.0 release notes name CVE-2025-32023 as fixed, before the 8.6 line"},
+    "GHSA-4q32-c38c-pwgq": {"version": "8.6.4", "updated_at": "2025-07-06T12:39:39Z", "why": "no fixed version in the advisory; the Redis 8.0.3 and 8.2.0 release notes name CVE-2025-48367 as fixed, before the 8.6 line"},
+    "GHSA-r67f-p999-2gff": {"version": "8.6.4", "updated_at": "2025-04-24T09:13:31Z", "why": "no fixed version in the advisory; the Redis 8.0.0 release notes name CVE-2025-21605 as fixed, before the 8.6 line"},
+    "GHSA-39h2-x6c4-6w4c": {"version": "8.6.4", "updated_at": "2025-01-06T19:18:56Z", "why": "range is \"All\" with fixed lines 6.2.X, 7.2.X, 7.4.X; the fixing commit 342ee42 for CVE-2024-46981 is in 8.6.4 (compare 342ee42...8.6.4 is ahead, behind by 0)"},
+    "GHSA-g9vw-6pvx-7gmw": {"version": "1.40.2", "updated_at": "2025-09-02T15:17:54Z", "why": "the range is typed as \"1.35.0, 1.34.0-4\"; the advisory's own fixes are 1.35.1 and 1.34.5, before the 1.40 line"},
+    "GHSA-hgj8-vff2-7cjf": {"version": "8.6.4", "updated_at": "2021-02-23T08:13:33Z", "why": "32-bit builds only, and the advisory says it is fixed in 6.2, long before 8.6.4"},
+    "GHSA-8xmm-x63g-f6xv": {"version": "13.3.2", "updated_at": "2023-01-26T08:57:22Z", "why": "no fixed version in the advisory; grafana.com/security/security-advisories/cve-2022-23552 gives 8.5.16, 9.2.10 and 9.3.4, all before 13.3.2"},
+    "GHSA-82gq-xfg3-5j7v": {"version": "13.3.2", "updated_at": "2022-04-12T11:11:34Z", "why": "Grafana Enterprise only, fixed in 8.4.6; the pinned image is grafana/grafana 13.3.2"},
+    "GHSA-fwwh-fc9w-9673": {"version": "1.40.2", "updated_at": "2020-09-29T21:39:26Z", "why": "affects master between two commits of 2020; envoy v1.40.2 contains the fixing commit 3b5acb2 (compare 3b5acb2...v1.40.2 is ahead, behind by 0)"},
+    "GHSA-q62c-r9v2-cf64": {"version": "1.20.0", "updated_at": "2026-10-21T15:40:27Z", "why": "the range names a commit; Kyverno's 1.19.2 notes give kyverno#17937 and #17938 as the fix, and #17938 on main (d84e174) is in v1.20.0"},
+    "GHSA-8hxm-mxr2-qf9h": {"version": "0.167.0", "updated_at": "2026-06-08T20:41:36Z", "why": "the range is of the Prometheus module, fixed in 0.311.3; collector-contrib v0.167.0 builds with github.com/prometheus/prometheus v0.316.0 (receiver/prometheusreceiver/go.mod)"},
+    "GHSA-25hp-4mw7-9c75": {"version": "4.59", "updated_at": "2026-11-09T19:51:19Z", "why": "no fixed version in the advisory; the fix, 0ca1c1982 (seaweedfs#11381), is in the 4.48 tag and so in 4.59"},
+    "GHSA-5vhw-52xr-8x4j": {"version": "4.59", "updated_at": "2026-11-09T19:53:13Z", "why": "no fixed version in the advisory; the fix, 62d4f9152a (seaweedfs#11513), is in 4.59 and was not in 4.48"},
+    "GHSA-f27v-hgj3-g9xg": {"version": "4.59", "updated_at": "2026-11-09T19:50:53Z", "why": "no fixed version in the advisory; since 4.48 a refused GetTableBucket answers as a missing bucket does, and 4.59 has 8c3d8fcea0 (seaweedfs#11905) for lists and tags"},
+    "GHSA-p983-2j86-34vj": {"version": "4.59", "updated_at": "2026-11-09T19:51:10Z", "why": "no fixed version in the advisory; the fix, f40687b34e (seaweedfs#11383), is in the 4.48 tag and so in 4.59; the bearer use of a session token that the advisory also names is refused too (weed/s3api/s3_iam_middleware.go)"},
+    "GHSA-whp2-qr7v-7cf3": {"version": "4.59", "updated_at": "2026-11-09T19:46:08Z", "why": "no fixed version in the advisory; the fix, 23adeb37e2 (seaweedfs#11096), is in the 4.48 tag and so in 4.59"},
+    "GHSA-m3m8-mrgq-hf9h": {"version": "4.59", "updated_at": "2026-11-09T19:47:17Z", "why": "about the `weed admin` server, which this platform does not run: manifests/object-store/seaweedfs.yaml starts `weed server`"},
+    "GHSA-q98m-7w8c-w388": {"version": "1.20.0", "updated_at": "2026-05-05T17:42:01Z", "why": "about Policy Reporter UI (github.com/kyverno/policy-reporter-ui), which this platform does not install"}
+  }
+}
