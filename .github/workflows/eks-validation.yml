@@ -52,6 +52,17 @@ jobs:
       started: ${{ steps.start.outputs.at }}
       cleaned: ${{ steps.cleanup.outputs.done }}
     steps:
+      # FIRST, before any step prints an env or a with: the role's ARN, the
+      # state bucket's name and the permissions boundary all carry the account
+      # number, and a repository variable is not masked. The secret is, and
+      # add-mask keeps it masked in every log from here on.
+      - name: Mask the account number
+        env:
+          AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
+        run: |
+          [[ "$AWS_ACCOUNT_ID" =~ ^[0-9]{12}$ ]] || { echo "::error::the secret AWS_ACCOUNT_ID is not set to a twelve-digit number"; exit 1; }
+          echo "::add-mask::$AWS_ACCOUNT_ID"
+
       - name: Start the clock
         id: start
         run: echo "at=$(date +%s)" >> "$GITHUB_OUTPUT"
@@ -73,7 +84,7 @@ jobs:
           terraform_wrapper: false
 
       - name: Assume the creation role
-        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: ${{ vars.AWS_CREATE_ROLE_ARN }}
           role-session-name: eks-validation-${{ github.run_id }}
@@ -177,8 +188,23 @@ jobs:
           E2E_RESULTS: ${{ runner.temp }}/e2e-results.json
         run: VELERO_BUCKET="$(terraform -chdir=terraform output -raw velero_bucket)" ./tests/eks/run.sh
 
-      - name: Keep the checks for the status workflow
+      # A log mask does not reach a file: what an artifact carries is scrubbed,
+      # then checked, before it is uploaded (scripts/check-account-id.py).
+      - name: Remove the account number from the checks
         if: always() && steps.apply.outcome != 'skipped'
+        env:
+          AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
+        run: python3 scripts/check-account-id.py scrub "${{ runner.temp }}/e2e-results.json"
+
+      - name: Check the checks for the account number
+        id: verify_results
+        if: always() && steps.apply.outcome != 'skipped'
+        env:
+          AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
+        run: python3 scripts/check-account-id.py verify "${{ runner.temp }}/e2e-results.json"
+
+      - name: Keep the checks for the status workflow
+        if: always() && steps.apply.outcome != 'skipped' && steps.verify_results.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-results-eks
@@ -202,8 +228,23 @@ jobs:
           terraform -chdir=terraform output -json > evidence/outputs.json 2>&1 || true
           cp run.tfvars.json evidence/
 
-      - name: Upload the evidence
+      # The artifact is public and kept 90 days; outputs.json and
+      # run.tfvars.json carry ARNs with the account number in them.
+      - name: Remove the account number from the evidence
         if: always() && steps.apply.outcome != 'skipped'
+        env:
+          AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
+        run: python3 scripts/check-account-id.py scrub evidence/
+
+      - name: Check the evidence for the account number
+        id: verify_evidence
+        if: always() && steps.apply.outcome != 'skipped'
+        env:
+          AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
+        run: python3 scripts/check-account-id.py verify evidence/
+
+      - name: Upload the evidence
+        if: always() && steps.apply.outcome != 'skipped' && steps.verify_evidence.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: eks-validation-${{ github.run_id }}
@@ -229,6 +270,20 @@ jobs:
       contents: read
       id-token: write
     steps:
+      # First, as in the job above, but a missing secret does not stop the
+      # teardown: what the run made in AWS costs money until it is gone.
+      - name: Mask the account number
+        id: mask
+        env:
+          AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
+        run: |
+          if [[ "$AWS_ACCOUNT_ID" =~ ^[0-9]{12}$ ]]; then
+            echo "::add-mask::$AWS_ACCOUNT_ID"
+          else
+            echo "::error::the secret AWS_ACCOUNT_ID is not set to a twelve-digit number; the job goes on so that it cleans up, and fails at its last step"
+            echo "bad=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -244,7 +299,7 @@ jobs:
           terraform_wrapper: false
 
       - name: Assume the creation role
-        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: ${{ vars.AWS_CREATE_ROLE_ARN }}
           role-session-name: eks-validation-down-${{ github.run_id }}
@@ -314,11 +369,32 @@ jobs:
           E2E_RESULTS: ${{ runner.temp }}/e2e-results.json
         run: python3 scripts/aws-cost-report.py "$CLUSTER_NAME" "${STARTED:-$(date +%s)}" "$(date +%s)" || true
 
+      - name: Remove the account number from the cost
+        if: always() && steps.mask.outputs.bad != 'true'
+        env:
+          AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
+        run: python3 scripts/check-account-id.py scrub "${{ runner.temp }}/e2e-results.json"
+
+      - name: Check the cost for the account number
+        id: verify_cost
+        if: always() && steps.mask.outputs.bad != 'true'
+        env:
+          AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
+        run: python3 scripts/check-account-id.py verify "${{ runner.temp }}/e2e-results.json"
+
       - name: Keep the cost for the status workflow
-        if: always()
+        if: always() && steps.verify_cost.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-results-cost
           path: ${{ runner.temp }}/e2e-results.json
           if-no-files-found: ignore
           retention-days: 30
+
+      # Last, so that cleaning up never waits on the mask: a job that went on
+      # without the number masked says why here and is red.
+      - name: Fail if the account number could not be masked
+        if: always() && steps.mask.outputs.bad == 'true'
+        run: |
+          echo "::error::the secret AWS_ACCOUNT_ID was missing or not twelve digits, so this job ran without masking the account number; set the secret"
+          exit 1

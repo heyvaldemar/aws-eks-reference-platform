@@ -1,7 +1,28 @@
 variable "region" {
-  description = "The only region validation runs may create resources in."
+  description = "Region one: where validation runs create their resources."
   type        = string
   default     = "us-east-1"
+
+  validation {
+    condition     = var.region == "us-east-1"
+    error_message = "Region one is us-east-1 (ADR 14): the workflow roles work in it and in second_region, and nowhere else."
+  }
+}
+
+variable "second_region" {
+  description = <<-EOT
+    The second region of ADR 14, us-west-2, or null (the default): none. With
+    it, the guardrails allow that region too and a second state bucket is made
+    there. Pass it on every later apply as well: without it Terraform refuses
+    to plan, because removing the bucket is prevented.
+  EOT
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.second_region == null || var.second_region == "us-west-2"
+    error_message = "The second region is us-west-2 (ADR 14)."
+  }
 }
 
 variable "repository" {

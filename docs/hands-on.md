@@ -183,6 +183,8 @@ kubectl -n demo rollout status statefulset/backend
 curl -s --cacert platform-ca.crt --resolve demo.platform.test:8443:127.0.0.1 https://demo.platform.test:8443/store/$HASH
 ```
 
+If a `curl` after a restore prints nothing, Envoy has no route for the host: an empty 404, not an answer from the backend. Look at what came back with `kubectl -n demo get httproute`. If the route is listed, run the `curl` again. If it is not, the backup never held it: Velero lists the cluster's API kinds when its server starts and every five minutes after, and a backup taken before it has listed a kind leaves those objects out and still says `Completed`. `make up` restarts Velero once the platform is up for that reason ([the restore runbook](runbooks/restore.md) says how to see what a backup holds).
+
 The restore is `Completed`, the pods are running, and the data is gone: the backend answers `{"code": 500, "message": "reading file failed"}`. podinfo puts the error in the body and sends HTTP 200 with it, so a script that checks only the status code would read this as success; a file it can read comes back with HTTP 202.
 
 **Find it.** Ask what each backup actually copied:

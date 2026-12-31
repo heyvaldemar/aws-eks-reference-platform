@@ -173,6 +173,48 @@ EOF
   kubectl -n velero get restore "$1" -o jsonpath='{.status.phase}'
 }
 marker() { MARKER_CODE="$(code "https://demo.platform.test:8443/store/$hash")"; cat "$WORK/body"; }
+velero_cli() {  # the server's pod by name: the node agent matches the Deployment's selector too
+  kubectl -n velero exec "$(kubectl -n velero get pod -l name=velero -o name | head -n 1)" -c velero -- /velero "$@" 2>&1
+}
+holds_route() {  # holds_route <backup>: its resource list names the demo's HTTPRoute
+  local list
+  list="$(velero_cli backup describe "$1" --details)" || return 1
+  grep -A1 'gateway.networking.k8s.io/v1/HTTPRoute:' <<<"$list" | grep -q -- '- demo/demo$'
+}
+resource_list() {  # resource_list <backup>
+  velero_cli backup describe "$1" --details | sed -n '/^Resource List:/,/^Backup Volumes:/p' | sed 's/^/     /'
+}
+# Why a restore did not bring the route back, from the cluster as it stands at
+# that moment: once the script ends, Argo CD puts the demo right again.
+why_no_route() {  # why_no_route <restore-name> <backup-name>
+  echo "  -- restore $1, as Velero describes it:"
+  velero_cli restore describe "$1" --details | sed 's/^/     /'
+  echo "  -- what backup $2 holds:"
+  resource_list "$2"
+  echo "  -- HTTPRoutes in demo:"
+  kubectl -n demo get httproute -o yaml --show-managed-fields 2>&1 | sed 's/^/     /'
+  echo "  -- namespace demo:"
+  kubectl get namespace demo -o yaml --show-managed-fields 2>&1 | sed 's/^/     /'
+  echo "  -- the Gateway's listeners:"
+  kubectl -n gateway get gateway platform -o jsonpath='{range .status.listeners[*]}{.name} attachedRoutes={.attachedRoutes}{"\n"}{end}' 2>&1 | sed 's/^/     /'
+  echo "  -- Envoy Gateway's controller, last lines:"
+  kubectl -n envoy-gateway-system logs deployment/envoy-gateway --tail=60 2>&1 | sed 's/^/     /'
+}
+# While the gateway has no route for the host, Envoy answers 404 with an empty
+# body, which says nothing about the data. The wait is for the route only; what
+# the answer has to say is checked after it.
+route_back() {  # route_back <which restore> <restore-name> <backup-name>: up to 60 s for an answer that is not 404
+  local status="" started=$SECONDS
+  until status="$(code "https://demo.platform.test:8443/store/$hash")"; [ "$status" != 404 ] && [ "$status" != 000 ]; do
+    if [ $(( SECONDS - started )) -ge 60 ]; then
+      fail "$1 did not bring the route back: /store still answers HTTP $status after 60s"
+      why_no_route "$2" "$3"
+      return 1
+    fi
+    sleep 1
+  done
+  [ $(( SECONDS - started )) -lt 1 ] || printf '  note  %s: the route answered after %ss\n' "$1" $(( SECONDS - started ))
+}
 # The earlier exercises restarted the demo. A pod still shutting down when a
 # backup starts is a volume Velero cannot copy, so the guide waits first.
 kubectl -n demo rollout status deployment/frontend --timeout=300s >/dev/null
@@ -186,6 +228,14 @@ n_good="$(kubectl -n velero get podvolumebackups -l velero.io/backup-name="$good
 n_bad="$(kubectl -n velero get podvolumebackups -l velero.io/backup-name="$bad" -o name | wc -l | tr -d ' ')"
 [ "$n_good" -gt 0 ] && [ "$n_bad" -eq 0 ] && pass "podvolumebackups show the difference: $n_good against $n_bad" \
   || fail "podvolumebackups do not show the difference ($n_good against $n_bad)"
+# Asked before anything is deleted: a backup that says Completed can still lack
+# the route (velero-io/velero#3471, see scripts/wait-for-platform.sh).
+if holds_route "$good" && holds_route "$bad"; then
+  pass "both backups hold the demo's HTTPRoute"
+else
+  fail "a backup does not hold the demo's HTTPRoute, so a restore from it brings back no route"
+  for b in "$good" "$bad"; do echo "  -- what backup $b holds:"; resource_list "$b"; done
+fi
 autosync tenant-demo off
 autosync demo off
 pv="$(kubectl -n demo get pvc data-backend-0 -o jsonpath='{.spec.volumeName}')"
@@ -195,6 +245,7 @@ kubectl delete namespace demo --wait=true --timeout=300s >/dev/null
 kubectl wait --for=delete "pv/$pv" --timeout=180s >/dev/null 2>&1 && pass "the volume $pv is gone with the namespace" \
   || fail "the volume $pv outlived its namespace"
 [ "$(restore "from-bad-$RUN" "$bad")" = Completed ] && pass "the restore from the bad backup says Completed" || fail "the bad restore did not complete"
+route_back "the restore from the bad backup" "from-bad-$RUN" "$bad"
 marker >/dev/null; got="$(cat "$WORK/body")"
 # "Gone" has to be the backend saying so, not a request that never arrived.
 # podinfo reports an error with HTTP 200 and the real code in the body:
@@ -205,6 +256,7 @@ gone="$(python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("code")
   || fail "the data-is-gone check got HTTP ${MARKER_CODE:-none} '${got:0:200}', not the backend's reading file failed"
 kubectl delete namespace demo --wait=true --timeout=300s >/dev/null
 [ "$(restore "from-good-$RUN" "$good")" = Completed ] && pass "the restore from the good backup Completed" || fail "the good restore did not complete"
+route_back "the restore from the good backup" "from-good-$RUN" "$good"
 marker >/dev/null; got="$(cat "$WORK/body")"
 [ "$got" = "written before the incident" ] && pass "and the marker is back" \
   || fail "the good restore did not bring the marker back: HTTP ${MARKER_CODE:-none} '${got:0:200}'"

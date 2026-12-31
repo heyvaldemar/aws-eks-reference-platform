@@ -11,13 +11,29 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    # HELD UNTIL THE SCHEDULED EKS RUN OF 25 NOVEMBER 2026 HAS ENDED. The EKS
-    # workflow's aws-actions/configure-aws-credentials runs nowhere but on AWS,
-    # and that run is the second scheduled pass in a row the site's "weekly"
-    # waits for: it carries only what kind or the Terraform test has already
-    # seen. Remove this line then. Security updates are not held by it.
-    open-pull-requests-limit: 0
+    # A week's wait after a release before it is proposed, so a release that
+    # is withdrawn or found hostile is gone before it reaches a pull request.
+    cooldown:
+      default-days: 7
+    # TWO GROUPS, and the first one listed takes a dependency both could take.
+    # human-review: every action that neither gate (kind-e2e.yml,
+    # verification.yml) runs, so nothing but the EKS run, a release or a scan
+    # ever exercises it, and some of them hold the AWS role's credentials.
+    # dependabot-automerge.yml does not merge it: a person reads that pull
+    # request. github-actions is the rest, which the gates do run.
+    # scripts/check-dependabot.py holds this list to the workflows: an action
+    # that neither gate runs and no pattern here names fails Verification.
     groups:
+      human-review:
+        patterns:
+          - "aws-actions/*"
+          - "hashicorp/setup-terraform"
+          - "sigstore/*"
+          - "slsa-framework/*"
+          - "actions/download-artifact"
+          - "ossf/scorecard-action"
+          - "github/codeql-action"
+          - "github/codeql-action/*"
       github-actions:
         patterns: ["*"]
     commit-message:
@@ -26,6 +42,11 @@ updates:
     directory: /terraform
     schedule:
       interval: weekly
+    # Not held for a person, unlike the Actions above: a new provider version
+    # is exercised by the EKS run on AWS, in its own account, on Wednesdays. The
+    # week's wait is for a release that is withdrawn or found hostile.
+    cooldown:
+      default-days: 7
     groups:
       terraform:
         patterns: ["*"]
@@ -35,6 +56,8 @@ updates:
     directory: /.github
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       pip:
         patterns: ["*"]
@@ -44,6 +67,8 @@ updates:
     directory: /tools/kubectl-tenant
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       gomod:
         patterns: ["*"]
